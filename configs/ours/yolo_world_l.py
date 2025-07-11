@@ -17,11 +17,24 @@ save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 3e-4
+# 学习率和batch_size调整（使用梯度累积）
+# 显存限制：batch_size=3，使用梯度累积来增加有效batch_size
+# 有效batch_size = 3 × 8卡 × 2次累积 = 48
+# 学习率按比例: 2e-4 × (48/128) ≈ 7.5e-5
+base_lr = 7e-5  # 根据有效batch_size调整
 weight_decay = 0.05
-train_batch_size_per_gpu = 3
+train_batch_size_per_gpu = 3  # 显存限制，保持为3
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = False
+
+# 可视化配置
+visualizer = dict(
+    type='mmdet.DetLocalVisualizer',
+    vis_backends=[
+        dict(type='LocalVisBackend'),  # 本地保存
+        dict(type='TensorboardVisBackend')  # 同时支持Tensorboard
+    ],
+    name='visualizer')
 
 # 类别定义 相当于   meta_info['classes']
 classes = [
@@ -188,6 +201,14 @@ val_dataloader = dict(dataset=coco_val_dataset)
 test_dataloader = val_dataloader
 
 default_hooks = dict(
+    # 定时器Hook
+    timer=dict(type='IterTimerHook'),
+    # 日志记录Hook - 记录损失、学习率等
+    logger=dict(
+        type='LoggerHook',
+        interval=50,  # 每50个iteration记录一次
+        log_metric_by_epoch=True,  # 按epoch记录指标
+        out_dir=None),  # 自动使用work_dir
     param_scheduler=dict(
         scheduler_type='cosine',  # 改用cosine调度器，对resume更友好
         lr_factor=0.01,
@@ -211,7 +232,17 @@ custom_hooks = [
     dict(
         type='mmdet.PipelineSwitchHook',
         switch_epoch=max_epochs - close_mosaic_epochs,
-        switch_pipeline=train_pipeline_stage2)
+        switch_pipeline=train_pipeline_stage2),
+    # 可视化Hook - 本地保存损失和学习率曲线
+    dict(
+        type='mmengine.VisualizationHook',
+        interval=1,  # 每epoch保存一次
+        visualizer=dict(
+            type='mmengine.LocalVisualizer',
+            save_dir='./vis_data',  # 本地保存路径
+            name='training_curves'),
+        draw_curves=True,  # 绘制训练曲线
+        show=False)  # 不弹窗显示，只保存本地
 ]
 
 train_cfg = dict(
@@ -221,6 +252,8 @@ train_cfg = dict(
                         _base_.val_interval_stage2)])
 
 optim_wrapper = dict(
+    # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
+    accumulative_counts=2,  # 有效batch_size = 3×8×2 = 48
     optimizer=dict(
         _delete_=True,
         type='AdamW',
@@ -228,8 +261,9 @@ optim_wrapper = dict(
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
     paramwise_cfg=dict(
-        custom_keys={'backbone.text_model': dict(lr_mult=0.01),
-                     'logit_scale': dict(weight_decay=0.0)}),
+        # 由于text_model已经冻结(frozen_modules=['all'])，移除lr_mult设置
+        # 'backbone.text_model': dict(lr_mult=0.01),  # 注释掉，避免冲突
+        custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
 # 训练的时候设置的一个评估器
@@ -242,3 +276,21 @@ val_evaluator = dict(
     metric='bbox')
 
 test_evaluator = val_evaluator
+
+# 工作目录和日志配置
+work_dir = './work_dirs/yolo_world_l_medical'  # 训练输出目录
+log_level = 'INFO'  # 日志级别
+log_processor = dict(
+    type='LogProcessor',
+    window_size=50,  # 日志滑动窗口
+    by_epoch=True)  # 按epoch记录
+
+# 环境配置
+default_scope = 'mmyolo'
+env_cfg = dict(
+    cudnn_benchmark=True,  # 加速训练
+    mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
+    dist_cfg=dict(backend='nccl'))
+
+# 运行时配置
+resume = False  # 如果需要resume，改为True或checkpoint路径
