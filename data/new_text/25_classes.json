@@ -1,0 +1,231 @@
+[
+  [
+    "normal: other normal cells."
+  ],
+  [
+    "ascus: Nuclei are two and one half to three times the area of the nucleus of a normal intermediate squamous cell.",
+    "ascus: Twice the size of a squamous metaplastic cell nucleus.",
+    "ascus: Slightly increased ratio of nuclear to cytoplasmic area.",
+    "ascus: Minimal nuclear hyperchromasia.",
+    "ascus: Irregularity in chromatin distribution.",
+    "ascus: Irregular nuclear shape.",
+    "ascus: Nuclear abnormalities associated with dense eosinophilic cytoplasm.",
+    "ascus: Poorly defined cytoplasmic halos.",
+    "ascus: Cytoplasmic vacuoles resembling koilocytes.",
+    "ascus: Absent or minimal concurrent nuclear changes."
+  ],
+  [
+    "asch: Singly.",
+    "asch: Cells aggregate in small groups of less than 10 cells.",
+    "asch: Nuclei are 1.5 to 2.5 times larger than normal cells.",
+    "asch: Nuclear to cytoplasmic ratio may approach that of high-grade squamous intraepithelial lesion cells.",
+    "asch: Hyperchromasia.",
+    "asch: Irregular chromatin.",
+    "asch: Abnormal nuclear morphology, locally irregular."
+  ],
+  [
+    "lsil: Singly, in clusters, and in sheets.",
+    "lsil: Large.",
+    "lsil: Nuclei are hyperchromatic.",
+    "lsil: Nuclei show variable size.",
+    "lsil: Nuclear enlargement more than three times the area of normal intermediate nuclei.",
+    "lsil: Contour of nuclear membranes is variable ranging from smooth to very irregular with notches.",
+    "lsil: Binucleation and multinucleation.",
+    "lsil: Nucleoli are absent.",
+    "lsil: Nucleoli inconspicuous.",
+    "lsil: Koilocytosis or perinuclear cavitation consisting of a broad, sharply delineated clear perinuclear zone and a peripheral rim of densely stained cytoplasm.",
+    "lsil: Fairly abundant mature well-defined cytoplasm.",
+    "lsil: Slightly increased.",
+    "lsil: Chromatin is uniformly distributed and ranges from coarsely granular to smudgy or densely opaque."
+  ],
+  [
+    "hsil_scc_omn: Singly, in sheets, or in syncytial like aggregates.",
+    "hsil_scc_omn: Syncytial aggregates of dysplastic cells may result in hyperchromatic crowded groups.",
+    "hsil_scc_omn: Variable size .",
+    "hsil_scc_omn: Significantly enlarged nuclei .",
+    "hsil_scc_omn: The cytoplasmic area is decreased.",
+    "hsil_scc_omn: Significant increase .",
+    "hsil_scc_omn: Very high ratios .",
+    "hsil_scc_omn: Generally hyperchromatic nuclei .",
+    "hsil_scc_omn: Irregular contour of the nuclear membrane .",
+    "hsil_scc_omn: Prominent indentations or grooves .",
+    "hsil_scc_omn: Variable cytoplasm .",
+    "hsil_scc_omn: Isolated, single .",
+    "hsil_scc_omn: Marked variation in cellular size and shape .",
+    "hsil_scc_omn: Caudate and spindle cells.",
+    "hsil_scc_omn: Contain dense eosinophilic cytoplasm .",
+    "hsil_scc_omn: Markedly varying nuclei areas .",
+    "hsil_scc_omn: Irregular nuclear membranes .",
+    "hsil_scc_omn: Numerous dense opaque nuclei .",
+    "hsil_scc_omn: Granular and irregularly distributed with chromatin clearing."
+  ],
+  [
+    "dysbacteriosis_herpes_act: Cell membrane obscure.",
+    "dysbacteriosis_herpes_act: Individual squamous cells are covered by a layer of coccobacilli.",
+    "dysbacteriosis_herpes_act: Nuclei have a ground glass appearance.",
+    "dysbacteriosis_herpes_act: Dense eosinophilic intranuclear inclusions surrounded by a halo or clear zone are variably present.",
+    "dysbacteriosis_herpes_act: Large multinucleated epithelial cells with molded nuclei.",
+    "dysbacteriosis_herpes_act: Tangled clumps of filamentous organisms.",
+    "dysbacteriosis_herpes_act: Acute angle branching.",
+    "dysbacteriosis_herpes_act: Filaments have a radial distribution.",
+    "dysbacteriosis_herpes_act: Filaments have an irregular woolly body appearance."
+  ],
+  [
+    "ec: Cells are small.",
+    "ec: Arranged in tight, ball like clusters.",
+    "ec: Nuclei are small, similar in area to a normal intermediate squamous cell nucleus.",
+    "ec: Nuclei are dark.",
+    "ec: Nucleoli are inconspicuous.",
+    "ec: Karyorrhexis is often present.",
+    "ec: Half-time is scant, occasionally vacuolated.",
+    "ec: Double contoured clusters of endometrial cells may be seen."
+  ],
+  [
+    "Serous effusion-Diseased cells: Altered cell morphology but not typical, reactive proliferation present",
+    "Serous effusion-Diseased cells: Slightly enlarged nuclei, mildly irregular chromatin, intact nuclear membrane",
+    "Serous effusion-Diseased cells: Variable cytoplasmic changes with degeneration",
+    "Serous effusion-Diseased cells: Inflammatory cells and protein exudate present",
+    "Serous effusion-Diseased cells: No specific structures, reactive cell clusters may be present",
+    "Serous effusion-Diseased cells: Prominent reactive and inflammatory changes"
+  ],
+  [
+    "Serous effusion-Ovarian cancer: Cells in papillary or glandular formations with marked overlapping and disorganization",
+    "Serous effusion-Ovarian cancer: Variable nuclear size, irregular chromatin, irregular nuclear membrane, increased mitoses",
+    "Serous effusion-Ovarian cancer: Decreased cytoplasm, vacuolation present, increased N/C ratio, indistinct borders",
+    "Serous effusion-Ovarian cancer: Characteristic psammoma bodies with necrotic material",
+    "Serous effusion-Ovarian cancer: Typical papillary structures and psammoma bodies",
+    "Serous effusion-Ovarian cancer: Marked inflammatory response and fibrous tissue proliferation"
+  ],
+  [
+    "Thyroid gland-Suspicious for Malignancy: Irregular arrangement, focal papillary pattern, evident atypia but insufficient for malignancy",
+    "Thyroid gland-Suspicious for Malignancy: Nuclear enlargement, irregular chromatin, some nuclear grooves and suspicious inclusions",
+    "Thyroid gland-Suspicious for Malignancy: Decreased cytoplasm, increased N/C ratio but less than definitive cases",
+    "Thyroid gland-Suspicious for Malignancy: Dirty background with inflammatory cells, occasional suspicious psammoma bodies",
+    "Thyroid gland-Suspicious for Malignancy: Suspicious papillary formations but features not typical",
+    "Thyroid gland-Suspicious for Malignancy: Prominent reactive changes difficult to distinguish from neoplastic changes"
+  ],
+  [
+    "Thyroid gland-Malignant tumour: Highly atypical cells, severely disordered arrangement, multiple malignant features",
+    "Thyroid gland-Malignant tumour: Severely enlarged nuclei, coarse irregular chromatin, irregular nuclear membrane, abnormal mitoses",
+    "Thyroid gland-Malignant tumour: Obviously abnormal cytoplasm, significantly increased N/C ratio, abnormal staining",
+    "Thyroid gland-Malignant tumour: Frequent necrotic background, marked inflammatory infiltrate, tumoral necrosis",
+    "Thyroid gland-Malignant tumour: Definitive malignant cell clusters with very prominent atypia",
+    "Thyroid gland-Malignant tumour: Associated with significant tissue destruction and tumoral stromal response"
+  ],
+  [
+    "Urine-SHGUC: Cells show abnormal arrangement but in limited numbers, with scattered atypical cells.",
+    "Urine-SHGUC: Nuclear atypia is obvious but cell quantity is limited, with uneven chromatin distribution and irregular nuclear membranes.",
+    "Urine-SHGUC: Decreased cytoplasmic volume with markedly increased N/C ratio and abnormal staining.",
+    "Urine-SHGUC: Focal necrotic background with inflammatory cell infiltration and possible hemorrhage.",
+    "Urine-SHGUC: Scattered atypical cells present with obvious cellular atypia but insufficient quantity for definitive malignant diagnosis.",
+    "Urine-SHGUC: Significant inflammatory response with tissue structure alteration and cellular degeneration."
+  ],
+  [
+    "respiratory tract-Diseased cells: The specimen shows morphological changes without typical malignant features, characterized by reactive proliferation, reparative changes, and a scattered distribution or small clusters.",
+    "respiratory tract-Diseased cells: The nuclei are slightly enlarged with mildly irregular chromatin distribution, regular nuclear membranes, inconspicuous nucleoli, and an irregular but organized chromatin pattern.",
+    "respiratory tract-Diseased cells: The specimen exhibits various cytoplasmic changes with degeneration, including vacuolation, mild alterations in the N/C ratio, and normal or slightly decreased cytoplasmic volume.",
+    "respiratory tract-Diseased cells: The specimen demonstrates a prominent inflammatory background characterized by inflammatory cell infiltration, cellular debris and secretions, and increased mucous secretion.",
+    "respiratory tract-Diseased cells: The specimen shows no specific pathological structures, with reactive cell clusters observed and possible presence of viral inclusions or intracellular bacteria/fungal structures.",
+    "respiratory tract-Diseased cells: The specimen demonstrates a marked inflammatory response with reparative changes, reactive proliferation of ciliated epithelial cells, and a local tissue repair response."
+  ],
+  [
+    "agc_adenocarcinoma_em: Small population aggregation.",
+    "agc_adenocarcinoma_em: Cell groups with rosettes (gland formations) or feathering.",
+    "agc_adenocarcinoma_em: Custers have a palisading nuclear arrangement with nuclei and cytoplasmic tags protruding from the periphery or feathering.",
+    "agc_adenocarcinoma_em: Occur in sheets and strips with some cell crowding, nuclear overlap, and pseudostratifi cation.",
+    "agc_adenocarcinoma_em: Definite columnar appearance.",
+    "agc_adenocarcinoma_em: Cell boundaries are clearly distinguishable.",
+    "agc_adenocarcinoma_em: Nuclei are slightly enlarged.",
+    "agc_adenocarcinoma_em: The nuclei were markedly enlarged.",
+    "agc_adenocarcinoma_em: Nuclear hyperchromasia with evenly thick, coarsely granular chromatin.",
+    "agc_adenocarcinoma_em: Nucleoli are usually small or inconspicuous.",
+    "agc_adenocarcinoma_em: Mild nuclear hyperchromasia.",
+    "agc_adenocarcinoma_em: Fairly abundant.",
+    "agc_adenocarcinoma_em: The nuclear to cytoplasmic ratio is increased.",
+    "agc_adenocarcinoma_em: The quantity of diminished.",
+    "agc_adenocarcinoma_em: Cytoplasmic mucin, is diminished.",
+    "agc_adenocarcinoma_em: Mitoses and apoptotic bodies.",
+    "agc_adenocarcinoma_em: Background is typically clean no tumor diathesis."
+  ],
+  [
+    "vaginalis: Pear shaped.",
+    "vaginalis: oval.",
+    "vaginalis: Nucleus is pale, vesicular, and eccentrically located.",
+    "vaginalis: Flagella."
+  ],
+  [
+    "monilia: quite long, spanning many cells."
+  ],
+  [
+    "Serous effusion-Breast cancer: Tumor cells scattered or in clusters, irregular morphology, variable size",
+    "Serous effusion-Breast cancer: Markedly enlarged nuclei, irregular chromatin distribution, prominent nucleoli, frequent mitoses",
+    "Serous effusion-Breast cancer: Decreased cytoplasmic volume, vacuolation present, markedly increased N/C ratio (>1:2)",
+    "Serous effusion-Breast cancer: Necrotic debris with inflammatory infiltrate",
+    "Serous effusion-Breast cancer: Glandular structures and micropapillary arrangements present",
+    "Serous effusion-Breast cancer: Marked inflammatory response and reactive mesothelial changes"
+  ],
+  [
+    "Serous effusion-adenocarcinoma: Atypical cells in glandular arrangement, poor differentiation, highly abnormal morphology",
+    "Serous effusion-adenocarcinoma: Significantly enlarged nuclei, coarse irregular chromatin, prominent nucleoli, frequent mitoses",
+    "Serous effusion-adenocarcinoma: Decreased cytoplasm, irregular staining, mucin vacuoles, markedly increased N/C ratio",
+    "Serous effusion-adenocarcinoma: Abundant necrotic material and inflammatory exudate",
+    "Serous effusion-adenocarcinoma: Typical glandular structures and pseudopapillary formations",
+    "Serous effusion-adenocarcinoma: Prominent stromal reaction and fibrotic changes"
+  ],
+  [
+    "Thyroid gland-Papillary cancer: Abundant cellularity, disorganized arrangement, papillary structures, scattered atypical cells",
+    "Thyroid gland-Papillary cancer: Enlarged nuclei with fine \"ground glass\" chromatin, prominent nuclear grooves, frequent intranuclear inclusions",
+    "Thyroid gland-Papillary cancer: Relatively scant cytoplasm, indistinct borders, markedly increased N/C ratio (>2:1)",
+    "Thyroid gland-Papillary cancer: Psammoma bodies present, focal necrotic background, inflammatory infiltrate",
+    "Thyroid gland-Papillary cancer: Characteristic papillary formations, micropapillae, multinucleated giant cells",
+    "Thyroid gland-Papillary cancer: Marked fibrosis and inflammatory response"
+  ],
+  [
+    "Urine-AUC: Some cells show irregular arrangement with mild morphological abnormalities, boundaries are still clear but slightly irregular.",
+    "Urine-AUC: Nuclei are slightly enlarged (1.5-2 times normal size), with mildly uneven chromatin distribution showing fine granular changes.",
+    "Urine-AUC: Cytoplasmic amount and maturation are adequate, with slightly increased N/C ratio (approximately 1:3).",
+    "Urine-AUC: Background shows inflammatory cell infiltration with some cellular debris, without obvious necrosis.",
+    "Urine-AUC: No definite malignant cell clusters, with few mildly atypical cells present.",
+    "Urine-AUC: Moderate reactive hyperplasia present with reparative changes."
+  ],
+  [
+    "Urine-HGUC: Cells appear scattered or in irregular clusters with marked size variation, abnormal shapes, and loss of polarity.",
+    "Urine-HGUC: Nuclei are markedly enlarged (more than 3 times normal size) with coarse, irregular chromatin distribution and notably irregular nuclear membranes.",
+    "Urine-HGUC: Cytoplasmic volume is markedly decreased with poor maturation and significantly increased N/C ratio (>1:2).",
+    "Urine-HGUC: Background shows abundant necrotic debris with significant inflammatory infiltrate and hemorrhage.",
+    "Urine-HGUC: Obvious atypical cell clusters, abnormal keratinization, and cancer pearl-like structures are present.",
+    "Urine-HGUC: Accompanied by significant inflammatory response with obvious tissue structure destruction."
+  ],
+  [
+    "respiratory tract-Small cell carcinoma: The specimen contains small cells distributed singly or in clusters with dense overlapping, exhibiting uniform size, consistent morphology, and a characteristic nuclear molding pattern.",
+    "respiratory tract-Small cell carcinoma: The nuclei exhibit a typical \"salt-and-pepper\" chromatin pattern with hyperchromasia, irregular nuclear shapes, frequent nuclear fragmentation, inconspicuous nucleoli, and common nuclear molding.",
+    "respiratory tract-Small cell carcinoma: The cells exhibit extremely scant cytoplasm, appearing as almost bare nuclei (occasionally with relatively abundant cytoplasm), and display a very high N/C ratio with nuclei occupying nearly the entire cell.",
+    "respiratory tract-Small cell carcinoma: The specimen shows abundant necrotic material and chromatin debris, along with frequent bare nuclei exhibiting obvious crushing artifacts.",
+    "respiratory tract-Small cell carcinoma: The specimen exhibits the typical Azzopardi effect (chromatin deposition on vessel walls) along with nuclear fragmentation and nuclear clustering.",
+    "respiratory tract-Small cell carcinoma: The specimen demonstrates marked crushing deformation, accompanied by a prominent necrotic background and frequent vascular invasion."
+  ],
+  [
+    "respiratory tract-Squamous cell cinoma: The nuclei exhibit variable size and irregular shape, with coarse, clumped chromatin, enlarged multiple nucleoli, and an unevenly thickened nuclear membrane.",
+    "respiratory tract-Squamous cell cinoma: The cells exhibit abundant cytoplasm with orange staining or eosinophilia, keratinization or pearl formation, and an increased but not markedly altered nuclear-to-cytoplasmic (N/C) ratio.",
+    "respiratory tract-Squamous cell cinoma: The specimen exhibits cells with abundant cytoplasm displaying orange staining or eosinophilia, accompanied by keratinization or pearl formation, and an increased nuclear-to-cytoplasmic (N/C) ratio without marked alteration.",
+    "respiratory tract-Squamous cell cinoma: The specimen demonstrates a necrotic inflammatory background characterized by frequent keratinous debris and a marked inflammatory response.",
+    "respiratory tract-Squamous cell cinoma: The specimen exhibits keratin pearls and cellular keratinization, accompanied by typical squamous differentiation features and prominent intercellular bridges.",
+    "respiratory tract-Squamous cell cinoma: The specimen demonstrates a marked inflammatory response, characterized by dyskeratotic changes and focal tissue necrosis."
+  ],
+  [
+    "respiratory tract-adenocarcinoma: Cells exhibit glandular or papillary arrangements with frequent 3D spherical structures, variable size, abnormal morphology, and disorganized alignment (prominent three-dimensional appearance in sputum).",
+    "respiratory tract-adenocarcinoma: Markedly enlarged and irregular nuclei with fine granular chromatin, slight to moderate hyperchromasia, prominent single large central nucleoli, nuclear inclusions, and frequent multinucleation.",
+    "respiratory tract-adenocarcinoma: Moderate to abundant cytoplasm with vacuoles and intracellular mucin (notably large vacuoles), markedly increased N/C ratio, and possibly indistinct cytoplasmic borders.",
+    "respiratory tract-adenocarcinoma: Mucinous material and mild necrotic debris (less prominent than in squamous carcinoma) within a moderately inflammatory background.",
+    "respiratory tract-adenocarcinoma: Prominent glandular architecture with micropapillary arrangements and intracellular mucin vacuole formation.",
+    "respiratory tract-adenocarcinoma: Associated stromal reaction, mucinous degeneration, and prominent glandular epithelial proliferation."
+  ],
+  [
+    "respiratory tract-Suspicious for Malignancy: The specimen demonstrates abnormal cell arrangement with suspicious but not typical morphology, characterized by limited quantity/poor preservation and cells of variable size exhibiting abnormal yet non-characteristic morphology.",
+    "respiratory tract-Suspicious for Malignancy: The nuclei are enlarged with irregular shapes, exhibiting a non-typical chromatin distribution pattern, along with enlarged nucleoli and a slightly irregular nuclear membrane.",
+    "respiratory tract-Suspicious for Malignancy: The specimen exhibits atypical cytoplasmic changes with decreased volume, an abnormal nuclear-to-cytoplasmic (N/C) ratio insufficient for malignancy confirmation, and indistinct differentiation features accompanied by altered staining characteristics.",
+    "respiratory tract-Suspicious for Malignancy: The specimen demonstrates a complex inflammatory and necrotic background with mixed components, partial necrosis, and incomplete cellular preservation.",
+    "respiratory tract-Suspicious for Malignancy: The specimen exhibits suspicious glandular or squamous differentiation, atypical structural features, and an unclear differentiation tendency.",
+    "respiratory tract-Suspicious for Malignancy: The specimen demonstrates marked inflammatory and reactive changes, accompanied by obvious degenerative changes, atypical hyperplasia, and poorly differentiated cellular features."
+  ]
+]

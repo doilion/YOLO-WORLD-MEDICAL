@@ -1,0 +1,63 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.so
+*.egg
+*.egg-info/
+*.pyd
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+
+# VS Code settings
+.vscode/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Logs and debug
+log/
+debug/
+*.log
+*.out
+*.err
+
+# Model weights and checkpoints
+weights/
+pretrained_models/
+
+# Data
+*.zip
+*.tar.gz
+*.h5
+*.pt
+*.pth
+
+# Test/Result outputs
+*.jpg
+*.png
+*.npy
+*.npz
+*.pkl
+
+# Deployment artifacts
+deploy/
+Dockerfile
+
+# Build artifacts
+build/
+dist/
+*.o
+*.a
+*.so
+
+# System files
+.DS_Store
+Thumbs.db
+
+# IDEs
+.idea/
+.claude/
