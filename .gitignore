@@ -24,6 +24,7 @@ debug/
 *.log
 *.out
 *.err
+work_dir/
 
 # Model weights and checkpoints
 weights/
