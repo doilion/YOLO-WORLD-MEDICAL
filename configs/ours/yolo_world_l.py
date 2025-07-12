@@ -10,22 +10,18 @@ custom_imports = dict(
     allow_failed_imports=False)
 
 num_classes = 25
-num_training_classes = 1253
+num_training_classes = 25  # 与检测类别数保持一致
 max_epochs = 50
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-# 学习率和batch_size调整（使用梯度累积）
-# 显存限制：batch_size=3，使用梯度累积来增加有效batch_size
-# 有效batch_size = 3 × 8卡 × 2次累积 = 48
-# 学习率按比例: 2e-4 × (48/128) ≈ 7.5e-5
-base_lr = 7e-5  # 根据有效batch_size调整
+base_lr = 5e-5  # 降低学习率提高训练稳定性
 weight_decay = 0.05
-train_batch_size_per_gpu = 3  # 显存限制，保持为3
+train_batch_size_per_gpu = 3  # 微调以避免显存碎片化
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
-persistent_workers = False
+persistent_workers = True
 
 # 可视化配置
 visualizer = dict(
@@ -41,7 +37,7 @@ classes = [
     "normal",
     "ascus",
     "asch",
-    "lsil",
+    "lsil", 
     "hsil_scc_omn",
     "dysbacteriosis_herpes_act",
     "ec",
@@ -171,6 +167,7 @@ coco_train_dataset = dict(_delete_=True,
 train_dataloader = dict(
     persistent_workers=persistent_workers,
     batch_size=train_batch_size_per_gpu,
+    num_workers=8,  # 优化数据加载并行度
     collate_fn=dict(type='yolow_collate'),
     dataset=coco_train_dataset)
 
@@ -219,30 +216,22 @@ default_hooks = dict(
         interval=save_epoch_intervals,
         # 确保保存完整的优化器和调度器状态
         save_optimizer=True,
-        save_param_scheduler=True))
+        save_param_scheduler=True),
+    # 可视化Hook - 训练过程中保存检测结果
+    visualization=dict(type='mmdet.DetVisualizationHook'))
 
 custom_hooks = [
     dict(
         type='EMAHook',
         ema_type='ExpMomentumEMA',
-        momentum=0.0001,
-        update_buffers=True,
+        momentum=0.9999,  # 最佳EMA momentum值
+        update_buffers=True,  # 更新BatchNorm等，提高性能
         strict_load=False,
-        priority=49),
+        priority=49),  # 确保验证使用EMA权重
     dict(
         type='mmdet.PipelineSwitchHook',
         switch_epoch=max_epochs - close_mosaic_epochs,
-        switch_pipeline=train_pipeline_stage2),
-    # 可视化Hook - 本地保存损失和学习率曲线
-    dict(
-        type='mmengine.VisualizationHook',
-        interval=1,  # 每epoch保存一次
-        visualizer=dict(
-            type='mmengine.LocalVisualizer',
-            save_dir='./vis_data',  # 本地保存路径
-            name='training_curves'),
-        draw_curves=True,  # 绘制训练曲线
-        show=False)  # 不弹窗显示，只保存本地
+        switch_pipeline=train_pipeline_stage2)
 ]
 
 train_cfg = dict(
@@ -253,7 +242,9 @@ train_cfg = dict(
 
 optim_wrapper = dict(
     # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
-    accumulative_counts=2,  # 有效batch_size = 3×8×2 = 48
+    accumulative_counts=3,  # 有效batch_size = 3×8×3 = 72
+    # 梯度裁剪：防止梯度爆炸
+    clip_grad=dict(max_norm=10.0),
     optimizer=dict(
         _delete_=True,
         type='AdamW',

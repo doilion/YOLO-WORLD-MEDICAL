@@ -64,19 +64,15 @@ class HuggingCLIPLanguageBackbone(BaseModule):
                  model_name: str,
                  frozen_modules: Sequence[str] = (),
                  dropout: float = 0.0,
+                 add_mask: bool = False,
                  training_use_cache: bool = False,
-                 aggregation_method: str = 'auto',  # 新增参数：auto, weighted, mean
-                 temperature: float = 0.07,  # 权重计算的温度系数
-                 auto_threshold: int = 3,  # 自动模式的阈值
                  init_cfg: OptMultiConfig = None) -> None:
 
         super().__init__(init_cfg=init_cfg)
 
         self.frozen_modules = frozen_modules
         self.training_use_cache = training_use_cache
-        self.aggregation_method = aggregation_method
-        self.temperature = temperature
-        self.auto_threshold = auto_threshold
+        self.add_mask = add_mask
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
         clip_config = CLIPTextConfig.from_pretrained(model_name,
                                                      attention_dropout=dropout)
@@ -90,147 +86,64 @@ class HuggingCLIPLanguageBackbone(BaseModule):
             self.text = text.to(device=self.model.device)
         return self.text
 
-    # def forward(self, text: List[List[str]]) -> Tensor:
-    #     """前向传播处理文本，支持多种特征聚合方式
-        
-    #     Args:
-    #         text (List[List[str]]): 输入文本列表
-            
-    #     Returns:
-    #         torch.Tensor: 文本特征
-    #     """
-    #     # 检查每个批次中序列数量是否相等
-    #     num_per_batch = [len(t) for t in text]
-    #     assert max(num_per_batch) == min(num_per_batch), (
-    #         'number of sequences not equal in batch')
-
-    #     # 展平文本列表
-    #     flat_text = list(itertools.chain(*text))
-        
-    #     # 获取每个类别的描述数量
-    #     num_descriptions_per_class = [len(t) for t in flat_text]
-        
-    #     # 再次展平文本
-    #     flat_text = list(itertools.chain(*flat_text))
-        
-    #     # 使用tokenizer处理
-    #     tokenized = self.tokenizer(text=flat_text, return_tensors='pt', padding=True)
-    #     tokenized = tokenized.to(device=self.model.device)
-        
-    #     # 获取文本嵌入
-    #     txt_outputs = self.model(**tokenized)
-    #     txt_feats = txt_outputs.text_embeds
-        
-    #     # 开始特征聚合
-    #     start_idx = 0
-    #     aggregated_features = []
-        
-    #     for num_desc in num_descriptions_per_class:
-    #         # 提取当前类别的所有描述特征
-    #         class_features = txt_feats[start_idx:start_idx + num_desc]
-            
-    #         # 确定使用哪种聚合方法
-    #         method = self.aggregation_method
-    #         if method == 'auto':
-    #             # 自动选择：描述数量大于阈值时使用加权平均，否则使用普通均值
-    #             method = 'weighted' if num_desc >= self.auto_threshold else 'mean'
-            
-    #         # 根据选择的方法进行聚合
-    #         if method == 'weighted' and num_desc > 1:
-    #             # 加权平均，根据特征相似度赋予权重
-    #             center = torch.mean(class_features, dim=0, keepdim=True)
-    #             similarities = torch.cosine_similarity(class_features, center, dim=1)
-    #             weights = F.softmax(similarities / self.temperature, dim=0).unsqueeze(1)
-    #             aggregated_feature = torch.sum(class_features * weights, dim=0, keepdim=True)
-    #         else:
-    #             # 普通均值
-    #             aggregated_feature = torch.mean(class_features, dim=0, keepdim=True)
-            
-    #         aggregated_features.append(aggregated_feature)
-            
-    #         # 更新起始索引
-    #         start_idx += num_desc
-            
-    #     # 将所有聚合后的特征拼接在一起
-    #     aggregated_txt_feats = torch.cat(aggregated_features, dim=0)
-        
-    #     # 归一化特征
-    #     aggregated_txt_feats = aggregated_txt_feats / aggregated_txt_feats.norm(p=2, dim=-1, keepdim=True)
-    #     txt_feats = aggregated_txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
-        
-    #     return txt_feats
-
     def forward(self, text: List[List[str]]) -> Tensor:
-        """
-            如果使用无TBS的使用这个
-        """
-        try:
-            # 检查批次中的序列数量
-            num_per_batch = [len(t) for t in text]
-            assert max(num_per_batch) == min(num_per_batch), (
-                'number of sequences not equal in batch')
-            
-            # 展平文本列表（只展平一次）
-            flattened_text = list(itertools.chain(*text))
-            
-            # 关键修改：确保我们使用的是字符串而不是列表
-            # 如果flattened_text的元素是列表，就取其第一个元素
-            processed_text = []
-            for t in flattened_text:
-                if isinstance(t, list) and len(t) > 0:
-                    processed_text.append(t[0])  # 取列表的第一个元素作为字符串
-                elif isinstance(t, str):
-                    processed_text.append(t)
-                else:
-                    # 如果既不是列表也不是字符串，尝试转换为字符串
-                    processed_text.append(str(t))
-            
-            # 使用处理后的文本进行分词
-            tokenized = self.tokenizer(text=processed_text, return_tensors='pt', padding=True)
-            tokenized = tokenized.to(device=self.model.device)
-            
-            # 获取文本嵌入
+        """前向传播处理文本"""
+        num_per_batch = [len(t) for t in text]
+        assert max(num_per_batch) == min(num_per_batch), (
+            'number of sequences not equal in batch')
+        
+        # 展平文本列表
+        flattened_text = list(itertools.chain(*text))
+        
+        # 处理混合类型输入：确保所有元素都是字符串
+        processed_text = []
+        for t in flattened_text:
+            if isinstance(t, list) and len(t) > 0:
+                processed_text.append(t[0])  # 取列表第一个元素
+            elif isinstance(t, str):
+                processed_text.append(t)
+            else:
+                processed_text.append(str(t))  # 强制转换为字符串
+        
+        # 分词并移动到设备
+        tokenized = self.tokenizer(
+            text=processed_text, 
+            return_tensors='pt', 
+            padding=True,
+            truncation=True,
+            max_length=77
+        )
+        tokenized = tokenized.to(device=self.model.device)
+
+        # 获取文本嵌入
+        if len(self.frozen_modules) > 0:
+            with torch.no_grad():
+                txt_outputs = self.model(**tokenized)
+                txt_feats = txt_outputs.text_embeds
+        else:
             txt_outputs = self.model(**tokenized)
             txt_feats = txt_outputs.text_embeds
-            txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
-            txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
-            return txt_feats
-        except Exception as e:
-            print(f"forward方法中发生错误: {e}")
-            import traceback
-            traceback.print_exc()
-            raise
 
+        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+        
+        return txt_feats
 
     def _freeze_modules(self):
-        """冻结指定模块的参数
-        
-        根据self.frozen_modules中指定的模块名称,将对应模块设置为eval模式,
-        并将其参数的requires_grad设置为False,从而在训练时不更新这些参数。
-        
-        有三种情况:
-        1. frozen_modules为空 - 不冻结任何模块
-        2. frozen_modules[0]为"all" - 冻结所有模块
-        3. frozen_modules包含具体模块名 - 只冻结指定的模块
-        """
+
         if len(self.frozen_modules) == 0:
-            # 如果frozen_modules为空,不冻结任何模块
+            # not freeze
             return
-            
         if self.frozen_modules[0] == "all":
-            # 如果指定冻结所有模块,将整个模型设为eval模式
             self.model.eval()
             for _, module in self.model.named_modules():
                 module.eval()
                 for param in module.parameters():
                     param.requires_grad = False
             return
-            
-        # 冻结指定名称的模块
         for name, module in self.model.named_modules():
             for frozen_name in self.frozen_modules:
                 if name.startswith(frozen_name):
-                    # 将模块设为eval模式并冻结参数
                     module.eval()
                     for param in module.parameters():
                         param.requires_grad = False
