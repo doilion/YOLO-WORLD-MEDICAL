@@ -75,7 +75,7 @@ class YOLOWv5OptimizerConstructor(DefaultOptimWrapperConstructor):
                     level=logging.WARNING)
                 continue
             if not param.requires_grad:
-                # params.append(param_group)   # 不添加不参与训练的参数  这里按道理确实不应该添加
+                params.append(param_group)   # 不添加不参与训练的参数  这里按道理确实不应该添加 不懂先复原了
                 continue
 
             # if the parameter match one of the custom keys, ignore other rules

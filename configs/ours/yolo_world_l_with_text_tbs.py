@@ -17,9 +17,9 @@ save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 5e-5  # 降低学习率提高训练稳定性
+base_lr = 6.67e-5  # 降低学习率提高训练稳定性
 weight_decay = 0.05
-train_batch_size_per_gpu = 3  # 微调以避免显存碎片化
+train_batch_size_per_gpu = 4  # 微调以避免显存碎片化
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
 

@@ -1,5 +1,5 @@
 """
-    basline 初代版本
+   训练文本编码器
 """
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
@@ -17,7 +17,7 @@ save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 5e-5  # 降低学习率提高训练稳定性
+base_lr = 5e-5  # 按batch_size比例调整: 5e-5 * (4/3)
 weight_decay = 0.05
 train_batch_size_per_gpu = 3  # 微调以避免显存碎片化
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -75,9 +75,6 @@ model = dict(
             type='HuggingCLIPLanguageBackbone',
             model_name='openai/clip-vit-base-patch32',
             frozen_modules=['all'],
-            # aggregation_method='mean',  # 可选: 'auto', 'weighted', 'mean'
-            # temperature=0.07,  # 权重计算的温度系数
-            # auto_threshold=3,  # 自动切换的阈值
             )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
@@ -241,8 +238,8 @@ train_cfg = dict(
                         _base_.val_interval_stage2)])
 
 optim_wrapper = dict(
-    # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
-    accumulative_counts=3,  # 有效batch_size = 3×8×3 = 72
+    # 启用梯度累积：累积3次梯度再更新，等效于batch_size翻倍
+    accumulative_counts=3,  # 有效batch_size = 4×8×3 = 96
     # 梯度裁剪：防止梯度爆炸
     clip_grad=dict(max_norm=10.0),
     optimizer=dict(
@@ -252,9 +249,11 @@ optim_wrapper = dict(
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
     paramwise_cfg=dict(
-        # 由于text_model已经冻结(frozen_modules=['all'])，移除lr_mult设置
-        # 'backbone.text_model': dict(lr_mult=0.01),  # 注释掉，避免冲突
-        custom_keys={'logit_scale': dict(weight_decay=0.0)}),
+        # 为文本编码器设置较小的学习率
+        custom_keys={
+            'backbone.text_model': dict(lr_mult=0.01),
+            'logit_scale': dict(weight_decay=0.0)
+        }),
     constructor='YOLOWv5OptimizerConstructor')
 
 # 训练的时候设置的一个评估器
