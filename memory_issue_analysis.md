@@ -163,27 +163,6 @@ class SimpleModel(torch.nn.Module):
 
 ## 解决方案建议
 
-### 短期解决方案
-
-1. **选择合适的配置**:
-   ```python
-   # 内存有限时选择训练模式
-   frozen_modules = []
-   
-   # 内存充足时可选择冻结模式  
-   frozen_modules = ['all']
-   ```
-
-2. **修改冻结策略**:
-   ```python
-   def _freeze_modules(self):
-       if self.frozen_modules[0] == "all":
-           # 只冻结参数，不强制eval模式
-           for param in self.model.parameters():
-               param.requires_grad = False
-           return
-   ```
-
 ### 长期解决方案
 
 1. **升级PyTorch版本**: 测试更新的PyTorch版本是否修复了此问题
