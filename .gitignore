@@ -61,6 +61,9 @@ dist/
 .DS_Store
 Thumbs.db
 
+# Core dumps
+core.*
+
 # IDEs
 .idea/
 .claude/

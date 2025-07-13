@@ -17,9 +17,9 @@ save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 5e-5  # 降低学习率提高训练稳定性
+base_lr = 6.67e-5  # 按batch_size比例调整: 5e-5 * (4/3)
 weight_decay = 0.05
-train_batch_size_per_gpu = 3  # 微调以避免显存碎片化
+train_batch_size_per_gpu = 4  # 微调以避免显存碎片化
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
 
@@ -238,8 +238,8 @@ train_cfg = dict(
                         _base_.val_interval_stage2)])
 
 optim_wrapper = dict(
-    # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
-    accumulative_counts=3,  # 有效batch_size = 3×8×3 = 72
+    # 启用梯度累积：累积3次梯度再更新，等效于batch_size翻倍
+    accumulative_counts=3,  # 有效batch_size = 4×8×3 = 96
     # 梯度裁剪：防止梯度爆炸
     clip_grad=dict(max_norm=10.0),
     optimizer=dict(
