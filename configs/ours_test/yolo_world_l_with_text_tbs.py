@@ -1,16 +1,67 @@
 """
     训练文本编码器 同时加载TBS知识库
 """
+import os
+
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
 # 导入自定义的模块
 custom_imports = dict(
-    imports=['yolo_world'],
+    imports=['yolo_world', 'yolo_world.evaluation.custom_coco_metric'],
     allow_failed_imports=False)
 
-num_classes = 25
-num_training_classes = 25  # 与检测类别数保持一致
+# 类别定义字典，包含所有类别及各子集
+classes_dict = {
+    "all": [
+        "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
+        "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
+        "Serous effusion-Ovarian cancer", "Thyroid gland-Suspicious for Malignancy",
+        "Thyroid gland-Malignant tumour", "Urine-SHGUC", "respiratory tract-Diseased cells",
+        "agc_adenocarcinoma_em", "vaginalis", "monilia", "Serous effusion-Breast cancer",
+        "Serous effusion-adenocarcinoma", "Thyroid gland-Papillary cancer", "Urine-AUC",
+        "Urine-HGUC", "respiratory tract-Small cell carcinoma", "respiratory tract-Squamous cell cinoma",
+        "respiratory tract-adenocarcinoma", "respiratory tract-Suspicious for Malignancy"
+    ],
+    "urine": [
+        "Urine-AUC", "Urine-HGUC", "Urine-NILM",  # 考虑这个要不要替换成normal
+        "Urine-SHGUC"
+    ],
+    "thyroid": [
+        "Thyroid gland-Malignant tumour", "Thyroid gland-Negative samples",  # 考虑这个要不要替换成normal
+        "Thyroid gland-Papillary cancer", "Thyroid gland-Suspicious for Malignancy"
+    ],
+    "serousy": [
+        "Serous effusion-Breast cancer", "Serous effusion-Diseased cells",
+        "Serous effusion-Negative samples", "Serous effusion-Ovarian cancer",
+        "Serous effusion-adenocarcinoma"
+    ],
+    "respiratory": [
+        "respiratory tract-Diseased cells", "respiratory tract-Negative samples",
+        "respiratory tract-Small cell carcinoma", "respiratory tract-Squamous cell cinoma",
+        "respiratory tract-Suspicious for Malignancy", "respiratory tract-adenocarcinoma"
+    ],
+    "tct": [
+        "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
+        "agc_adenocarcinoma_em", "vaginalis", "monilia",
+        "dysbacteriosis_herpes_act", "ec"
+    ]
+}
+
+name = 'all'  # 这里可以选择对应的数据集类别: all, urine, thyroid, serous, respiratory, tct
+text_path = os.path.join('/root/code/YOLO-World/data/texts', name + '.json')
+classes = classes_dict[name]  # 这里可以选择对应的我们应该选择什么类别来进行一个实验或者测试
+num_classes = len(classes)
+num_training_classes = num_classes  # 与检测类别数保持一致
+
+# 数据集路径配置
+data_root = '/root/datasets/all_5'
+train_ann_file = 'train.json'
+test_ann_file = 'test.json'
+train_img_prefix = 'images/train'
+test_img_prefix = 'images/test'
+
+# num_classes 和 num_training_classes 已在上面动态计算
 max_epochs = 50
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
@@ -31,35 +82,6 @@ visualizer = dict(
         dict(type='TensorboardVisBackend')  # 同时支持Tensorboard
     ],
     name='visualizer')
-
-# meta_info['classes']
-classes = [
-    "normal",
-    "ascus",
-    "asch",
-    "lsil", 
-    "hsil_scc_omn",
-    "dysbacteriosis_herpes_act",
-    "ec",
-    "Serous effusion-Diseased cells",
-    "Serous effusion-Ovarian cancer",
-    "Thyroid gland-Suspicious for Malignancy",
-    "Thyroid gland-Malignant tumour",
-    "Urine-SHGUC",
-    "respiratory tract-Diseased cells",
-    "agc_adenocarcinoma_em",
-    "vaginalis",
-    "monilia",
-    "Serous effusion-Breast cancer",
-    "Serous effusion-adenocarcinoma",
-    "Thyroid gland-Papillary cancer",
-    "Urine-AUC",
-    "Urine-HGUC",
-    "respiratory tract-Small cell carcinoma",
-    "respiratory tract-Squamous cell cinoma",
-    "respiratory tract-adenocarcinoma",
-    "respiratory tract-Suspicious for Malignancy"
-]
 
 model = dict(
     type='YOLOWorldDetector',
@@ -153,12 +175,12 @@ coco_train_dataset = dict(_delete_=True,
                           dataset=dict(
                               metainfo=dict(classes=classes),
                               type='YOLOv5CocoDataset',
-                              data_root='/root/datasets/all_5',
-                              ann_file='train.json',
-                              data_prefix=dict(img='images/train'),
+                              data_root=data_root,
+                              ann_file=train_ann_file,
+                              data_prefix=dict(img=train_img_prefix),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/root/code/YOLO-World/data/new_text/25_classes_llm.json',
+                          class_text_path=text_path,
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -183,12 +205,12 @@ coco_val_dataset = dict(_delete_=True,
                           dataset=dict(
                               type='YOLOv5CocoDataset',
                               metainfo=dict(classes=classes),
-                              data_root='/root/datasets/all_5',
-                              ann_file='test.json',
-                              data_prefix=dict(img='images/test'),
+                              data_root=data_root,
+                              ann_file=test_ann_file,
+                              data_prefix=dict(img=test_img_prefix),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/root/code/YOLO-World/data/new_text/25_classes_llm.json',
+                          class_text_path=text_path,
                           pipeline=test_pipeline)
 
 val_dataloader = dict(dataset=coco_val_dataset)
@@ -260,9 +282,20 @@ val_evaluator = dict(
     _delete_=True,
     type='mmdet.CocoMetric',
     proposal_nums=(100, 1, 10),
-    ann_file='/root/datasets/all_5/test.json',
-    # class_wise=True,
-    metric='bbox')
+    ann_file=os.path.join(data_root, test_ann_file),
+    metric='bbox'
+)
+
+# 训练的时候设置的一个评估器  改写为去除对应的不行的
+# val_evaluator = dict(
+#     _delete_=True,
+#     type='yolo_world.evaluation.ExcludeClassCocoMetric',
+#     proposal_nums=(100, 1, 10),
+#     ann_file=os.path.join(data_root, test_ann_file),
+#     exclude_class_id='normal',  # 排除 normal 类别
+#     replace_with_second_best=False,  # 不替换为次优类别
+#     metric='bbox'
+# )
 
 test_evaluator = val_evaluator
 log_level = 'INFO'  # 日志级别
