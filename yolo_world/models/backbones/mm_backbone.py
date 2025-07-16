@@ -12,6 +12,11 @@ from transformers import CLIPTextModelWithProjection as CLIPTP
 import torch.nn as nn
 import torch.nn.functional as F
 import math
+from mmengine.model import BaseModule
+from mmyolo.registry import MODELS
+from transformers import CLIPTokenizer, CLIPTextModel, CLIPTextConfig
+from peft import get_peft_model, LoraConfig, TaskType
+
 
 @MODELS.register_module()
 class HuggingVisionBackbone(BaseModule):
@@ -152,6 +157,85 @@ class HuggingCLIPLanguageBackbone(BaseModule):
     def train(self, mode=True):
         super().train(mode)
         self._freeze_modules()
+
+
+
+# --------------- LoRA/PEFT 版 -----------------
+@MODELS.register_module()
+class PEFTCLIPLanguageBackbone(BaseModule):
+    def __init__(
+        self,
+        model_name: str = 'openai/clip-vit-base-patch32',
+        lora_r: int = 8,
+        lora_alpha: int = 16,
+        lora_dropout: float = 0.1,
+        lora_target_modules: list = None,
+        dropout: float = 0.0,
+        max_length: int = 77,
+        init_cfg=None
+    ):
+        super().__init__(init_cfg)
+        self.tokenizer = CLIPTokenizer.from_pretrained(model_name)
+        clip_config = CLIPTextConfig.from_pretrained(model_name, attention_dropout=dropout)
+        base_model = CLIPTextModel.from_pretrained(model_name, config=clip_config)
+
+        # LoRA配置
+        if lora_target_modules is None:
+            lora_target_modules = ["q_proj", "v_proj"]
+
+        peft_config = LoraConfig(
+            r=lora_r,
+            lora_alpha=lora_alpha,
+            lora_dropout=lora_dropout,
+            bias="none",
+            task_type=None,
+            target_modules=lora_target_modules
+        )
+        self.model = get_peft_model(base_model, peft_config)
+        self.max_length = max_length
+
+        # 冻结原始权重（只训练LoRA）
+        for name, param in self.model.named_parameters():
+            if "lora_" not in name:
+                param.requires_grad = False
+
+    def forward_tokenized(self, text: List[List[str]]):
+        num_per_batch = [len(t) for t in text]
+        assert max(num_per_batch) == min(num_per_batch), (
+            'number of sequences not equal in batch')
+        flattened_text = list(itertools.chain(*text))
+        processed_text = []
+        for t in flattened_text:
+            if isinstance(t, list) and len(t) > 0:
+                processed_text.append(t[0])
+            elif isinstance(t, str):
+                processed_text.append(t)
+            else:
+                processed_text.append(str(t))
+        tokenized = self.tokenizer(
+            processed_text,
+            return_tensors='pt',
+            padding=True,
+            truncation=True,
+            max_length=self.max_length
+        )
+        tokenized = tokenized.to(self.model.device)
+        return tokenized, num_per_batch
+
+    def forward(self, text: List[List[str]]) -> Tensor:
+        tokenized, num_per_batch = self.forward_tokenized(text)
+        outputs = self.model(
+            input_ids=tokenized['input_ids'],
+            attention_mask=tokenized.get('attention_mask', None)
+        )
+        # 推荐text_embeds
+        if hasattr(outputs, "text_embeds"):
+            txt_feats = outputs.text_embeds
+        else:
+            txt_feats = outputs.last_hidden_state.mean(dim=1)
+        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+        return txt_feats
 
 
 @MODELS.register_module()

@@ -7,7 +7,8 @@ from .mm_backbone import (
     HuggingVisionBackbone,
     HuggingCLIPLanguageBackbone,
     PseudoLanguageBackbone,
-    CLIPAdapterLanguageBackbone
+    CLIPAdapterLanguageBackbone,
+    PEFTCLIPLanguageBackbone
 )
 
 __all__ = [
@@ -15,5 +16,6 @@ __all__ = [
     'HuggingVisionBackbone',
     'HuggingCLIPLanguageBackbone',
     'PseudoLanguageBackbone',
-    'CLIPAdapterLanguageBackbone'
+    'CLIPAdapterLanguageBackbone',
+    'PEFTCLIPLanguageBackbone'
 ]
