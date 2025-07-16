@@ -11,6 +11,14 @@ from .mm_backbone import (
     PEFTCLIPLanguageBackbone
 )
 
+from .enhanced_medical_adapter import (
+    EnhancedMedicalCLIPAdapter,
+    MedicalTermAdapter,
+    OrganSpecificAdapter,
+    create_medical_adapter_config,
+    create_organ_adapter_config
+)
+
 __all__ = [
     'MultiModalYOLOBackbone',
     'HuggingVisionBackbone',
@@ -18,4 +26,9 @@ __all__ = [
     'PseudoLanguageBackbone',
     'CLIPAdapterLanguageBackbone',
     'PEFTCLIPLanguageBackbone'
+    'EnhancedMedicalCLIPAdapter',
+    'MedicalTermAdapter',
+    'OrganSpecificAdapter',
+    'create_medical_adapter_config',
+    'create_organ_adapter_config'
 ]

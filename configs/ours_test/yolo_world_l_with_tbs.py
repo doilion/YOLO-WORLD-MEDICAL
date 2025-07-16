@@ -48,20 +48,19 @@ classes_dict = {
     ]
 }
 
-name = 'all'  # 这里可以选择对应的数据集类别: all, urine, thyroid, serous, respiratory, tct
-text_path = os.path.join('/root/code/YOLO-World/data/texts', name + '.json')
-classes = classes_dict[name]  # 这里可以选择对应的我们应该选择什么类别来进行一个实验或者测试
+name = 'respiratory'  # 这里可以选择对应的数据集类别: all, urine, thyroid, serous, respiratory, tct   测试的时候需要修改
+text_path = os.path.join('/root/code/YOLO-World/data/tbs', name + '.json')
+classes = classes_dict[name]
 num_classes = len(classes)
-num_training_classes = num_classes  # 与检测类别数保持一致
+num_training_classes = num_classes
 
 # 数据集路径配置
-data_root = '/root/datasets/all_5'
+data_root = '/root/datasets/respiratory'         # 测试时候根据自己的修改
 train_ann_file = 'train.json'
 test_ann_file = 'test.json'
 train_img_prefix = 'images/train'
 test_img_prefix = 'images/test'
 
-# num_classes 和 num_training_classes 已在上面动态计算
 max_epochs = 50
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
@@ -276,25 +275,25 @@ optim_wrapper = dict(
         custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
-# 训练的时候设置的一个评估器
-val_evaluator = dict(
-    _delete_=True,
-    type='mmdet.CocoMetric',
-    proposal_nums=(100, 1, 10),
-    ann_file=os.path.join(data_root, test_ann_file),
-    metric='bbox'
-)
-
-# 训练的时候设置的一个评估器  改写为去除对应的不行的
+# # 训练的时候设置的一个评估器
 # val_evaluator = dict(
 #     _delete_=True,
-#     type='yolo_world.evaluation.ExcludeClassCocoMetric',
+#     type='mmdet.CocoMetric',
 #     proposal_nums=(100, 1, 10),
 #     ann_file=os.path.join(data_root, test_ann_file),
-#     exclude_class_id='normal',  # 排除 normal 类别
-#     replace_with_second_best=False,  # 不替换为次优类别
 #     metric='bbox'
 # )
+
+# 训练的时候设置的一个评估器  改写为去除对应的不行的
+val_evaluator = dict(
+    _delete_=True,
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
+    proposal_nums=(100, 1, 10),
+    ann_file=os.path.join(data_root, test_ann_file),
+    exclude_class_id='respiratory tract-Negative samples',  # 排除 normal 类别
+    replace_with_second_best=False,  # 不替换为次优类别
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 log_level = 'INFO'  # 日志级别

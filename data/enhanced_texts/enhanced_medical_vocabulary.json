@@ -1,0 +1,245 @@
+[
+  [
+    "normal",
+    "normal cells",
+    "benign cells",
+    "non-neoplastic cells",
+    "negative for malignancy",
+    "within normal limits",
+    "WNL",
+    "no abnormality detected",
+    "正常",
+    "良性细胞"
+  ],
+  [
+    "ascus",
+    "atypical squamous cells of undetermined significance",
+    "ASCUS",
+    "ASC-US",
+    "atypical squamous cells",
+    "undetermined significance squamous cells",
+    "squamous atypia",
+    "borderline squamous cells",
+    "意义不明确的不典型鳞状细胞"
+  ],
+  [
+    "asch",
+    "atypical squamous cells cannot exclude HSIL",
+    "ASCH",
+    "ASC-H",
+    "atypical squamous cells high grade",
+    "squamous cells suspicious for HSIL",
+    "atypical squamous cells suspicious",
+    "不能除外高级别鳞状上皮内病变的不典型鳞状细胞"
+  ],
+  [
+    "lsil",
+    "low grade squamous intraepithelial lesion",
+    "LSIL",
+    "low grade SIL",
+    "mild dysplasia",
+    "CIN1",
+    "cervical intraepithelial neoplasia grade 1",
+    "koilocytotic atypia",
+    "HPV effect",
+    "低级别鳞状上皮内病变"
+  ],
+  [
+    "hsil_scc_omn",
+    "high grade squamous intraepithelial lesion",
+    "HSIL",
+    "high grade SIL",
+    "severe dysplasia",
+    "CIN2",
+    "CIN3",
+    "cervical intraepithelial neoplasia grade 2",
+    "cervical intraepithelial neoplasia grade 3",
+    "carcinoma in situ",
+    "squamous cell carcinoma",
+    "SCC",
+    "invasive squamous cell carcinoma",
+    "高级别鳞状上皮内病变",
+    "鳞状细胞癌"
+  ],
+  [
+    "dysbacteriosis_herpes_act",
+    "dysbacteriosis",
+    "herpes infection",
+    "actinomyces infection",
+    "bacterial vaginosis",
+    "vaginal dysbacteriosis",
+    "herpes simplex virus",
+    "HSV",
+    "actinomyces",
+    "菌群失调",
+    "疱疹感染",
+    "放线菌感染"
+  ],
+  [
+    "ec",
+    "endocervical cells",
+    "endocervical columnar cells",
+    "glandular cells",
+    "columnar epithelial cells",
+    "宫颈管细胞"
+  ],
+  [
+    "Serous effusion-Diseased cells",
+    "atypical cells in effusion",
+    "suspicious cells in serous fluid",
+    "abnormal effusion cells",
+    "diseased serous cells",
+    "浆膜腔积液-病变细胞"
+  ],
+  [
+    "Serous effusion-Ovarian cancer",
+    "ovarian cancer cells in effusion",
+    "metastatic ovarian cancer",
+    "ovarian adenocarcinoma cells",
+    "ovarian carcinoma in effusion",
+    "浆膜腔积液-卵巢癌"
+  ],
+  [
+    "Thyroid gland-Suspicious for Malignancy",
+    "suspicious thyroid lesion",
+    "thyroid suspicious cells",
+    "atypical thyroid cells",
+    "suspicious for malignancy",
+    "thyroid cells suspicious for cancer",
+    "甲状腺-可疑恶性"
+  ],
+  [
+    "Thyroid gland-Malignant tumour",
+    "thyroid malignancy",
+    "thyroid cancer",
+    "thyroid carcinoma",
+    "malignant thyroid neoplasm",
+    "thyroid malignant tumor",
+    "thyroid malignant tumour",
+    "甲状腺-恶性肿瘤"
+  ],
+  [
+    "Urine-SHGUC",
+    "suspicious for high grade urothelial carcinoma",
+    "SHGUC",
+    "suspicious for HGUC",
+    "suspicious high grade urothelial cells",
+    "尿液-可疑高级别尿路上皮癌"
+  ],
+  [
+    "respiratory tract-Diseased cells",
+    "abnormal respiratory cells",
+    "atypical respiratory cells",
+    "respiratory tract abnormal cells",
+    "diseased lung cells",
+    "呼吸道-病变细胞"
+  ],
+  [
+    "agc_adenocarcinoma_em",
+    "atypical glandular cells",
+    "AGC",
+    "adenocarcinoma",
+    "endometrial adenocarcinoma",
+    "cervical adenocarcinoma",
+    "glandular carcinoma",
+    "adenocarcinoma in situ",
+    "AIS",
+    "endocervical adenocarcinoma",
+    "不典型腺细胞",
+    "腺癌"
+  ],
+  [
+    "vaginalis",
+    "trichomonas vaginalis",
+    "trichomoniasis",
+    "trichomonas infection",
+    "vaginal trichomoniasis",
+    "阴道毛滴虫"
+  ],
+  [
+    "monilia",
+    "candida",
+    "candidiasis",
+    "yeast infection",
+    "fungal infection",
+    "candida albicans",
+    "monilia infection",
+    "念珠菌",
+    "真菌感染"
+  ],
+  [
+    "Serous effusion-Breast cancer",
+    "breast cancer cells in effusion",
+    "metastatic breast cancer",
+    "breast adenocarcinoma cells",
+    "breast carcinoma in effusion",
+    "浆膜腔积液-乳腺癌"
+  ],
+  [
+    "Serous effusion-adenocarcinoma",
+    "adenocarcinoma cells in effusion",
+    "metastatic adenocarcinoma",
+    "adenocarcinoma in serous fluid",
+    "浆膜腔积液-腺癌"
+  ],
+  [
+    "Thyroid gland-Papillary cancer",
+    "papillary thyroid carcinoma",
+    "PTC",
+    "papillary carcinoma of thyroid",
+    "thyroid papillary cancer",
+    "papillary thyroid cancer",
+    "甲状腺-乳头状癌"
+  ],
+  [
+    "Urine-AUC",
+    "atypical urothelial cells",
+    "AUC",
+    "atypical transitional cells",
+    "suspicious urothelial cells",
+    "urothelial atypia",
+    "尿液-不典型尿路上皮细胞"
+  ],
+  [
+    "Urine-HGUC",
+    "high grade urothelial carcinoma",
+    "HGUC",
+    "high grade transitional cell carcinoma",
+    "high grade bladder cancer",
+    "urothelial carcinoma high grade",
+    "尿液-高级别尿路上皮癌"
+  ],
+  [
+    "respiratory tract-Small cell carcinoma",
+    "small cell lung cancer",
+    "SCLC",
+    "small cell carcinoma of lung",
+    "oat cell carcinoma",
+    "small cell lung carcinoma",
+    "呼吸道-小细胞癌"
+  ],
+  [
+    "respiratory tract-Squamous cell cinoma",
+    "squamous cell carcinoma of lung",
+    "lung squamous cell carcinoma",
+    "pulmonary squamous cell carcinoma",
+    "squamous cell lung cancer",
+    "呼吸道-鳞状细胞癌"
+  ],
+  [
+    "respiratory tract-adenocarcinoma",
+    "lung adenocarcinoma",
+    "pulmonary adenocarcinoma",
+    "adenocarcinoma of lung",
+    "lung adenocarcinoma",
+    "呼吸道-腺癌"
+  ],
+  [
+    "respiratory tract-Suspicious for Malignancy",
+    "suspicious respiratory lesion",
+    "lung suspicious cells",
+    "atypical respiratory cells",
+    "respiratory suspicious for cancer",
+    "呼吸道-可疑恶性"
+  ]
+]

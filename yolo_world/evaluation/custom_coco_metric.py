@@ -235,6 +235,11 @@ class ExcludeClassCocoMetric(CocoMetric):
                 if label == self.exclude_class_id:
                     continue
 
+                # 检查标签是否在有效范围内
+                if label >= len(self.cat_ids):
+                    self.logger.warning(f"标签 {label} 超出了cat_ids范围 {len(self.cat_ids)}，跳过")
+                    continue
+
                 data = dict()
                 data['image_id'] = image_id
                 data['bbox'] = self.xyxy2xywh(bboxes[i])
@@ -260,6 +265,11 @@ class ExcludeClassCocoMetric(CocoMetric):
             for i, label in enumerate(labels):
                 # 跳过排除的类别
                 if label == self.exclude_class_id:
+                    continue
+
+                # 检查标签是否在有效范围内
+                if label >= len(self.cat_ids):
+                    self.logger.warning(f"标签 {label} 超出了cat_ids范围 {len(self.cat_ids)}，跳过")
                     continue
 
                 data = dict()

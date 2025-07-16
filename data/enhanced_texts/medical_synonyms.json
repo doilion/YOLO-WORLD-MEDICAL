@@ -1,0 +1,208 @@
+{
+  "ascus": [
+    "atypical squamous cells of undetermined significance",
+    "ASCUS",
+    "ASC-US",
+    "atypical squamous cells",
+    "undetermined significance squamous cells",
+    "squamous atypia",
+    "borderline squamous cells"
+  ],
+  "asch": [
+    "atypical squamous cells cannot exclude HSIL",
+    "ASCH",
+    "ASC-H",
+    "atypical squamous cells high grade",
+    "squamous cells suspicious for HSIL",
+    "atypical squamous cells suspicious"
+  ],
+  "lsil": [
+    "low grade squamous intraepithelial lesion",
+    "LSIL",
+    "low grade SIL",
+    "mild dysplasia",
+    "CIN1",
+    "cervical intraepithelial neoplasia grade 1",
+    "koilocytotic atypia",
+    "HPV effect"
+  ],
+  "hsil_scc_omn": [
+    "high grade squamous intraepithelial lesion",
+    "HSIL",
+    "high grade SIL",
+    "severe dysplasia",
+    "CIN2",
+    "CIN3",
+    "cervical intraepithelial neoplasia grade 2",
+    "cervical intraepithelial neoplasia grade 3",
+    "carcinoma in situ",
+    "squamous cell carcinoma",
+    "SCC",
+    "invasive squamous cell carcinoma"
+  ],
+  "agc_adenocarcinoma_em": [
+    "atypical glandular cells",
+    "AGC",
+    "adenocarcinoma",
+    "endometrial adenocarcinoma",
+    "cervical adenocarcinoma",
+    "glandular carcinoma",
+    "adenocarcinoma in situ",
+    "AIS",
+    "endocervical adenocarcinoma"
+  ],
+  "Thyroid gland-Malignant tumour": [
+    "thyroid malignancy",
+    "thyroid cancer",
+    "thyroid carcinoma",
+    "malignant thyroid neoplasm",
+    "thyroid malignant tumor",
+    "thyroid malignant tumour"
+  ],
+  "Thyroid gland-Papillary cancer": [
+    "papillary thyroid carcinoma",
+    "PTC",
+    "papillary carcinoma of thyroid",
+    "thyroid papillary cancer",
+    "papillary thyroid cancer"
+  ],
+  "Thyroid gland-Suspicious for Malignancy": [
+    "suspicious thyroid lesion",
+    "thyroid suspicious cells",
+    "atypical thyroid cells",
+    "suspicious for malignancy",
+    "thyroid cells suspicious for cancer"
+  ],
+  "Thyroid gland-Negative samples": [
+    "normal thyroid cells",
+    "benign thyroid cells",
+    "thyroid normal",
+    "non-neoplastic thyroid",
+    "thyroid benign"
+  ],
+  "respiratory tract-Small cell carcinoma": [
+    "small cell lung cancer",
+    "SCLC",
+    "small cell carcinoma of lung",
+    "oat cell carcinoma",
+    "small cell lung carcinoma"
+  ],
+  "respiratory tract-Squamous cell cinoma": [
+    "squamous cell carcinoma of lung",
+    "lung squamous cell carcinoma",
+    "pulmonary squamous cell carcinoma",
+    "squamous cell lung cancer"
+  ],
+  "respiratory tract-adenocarcinoma": [
+    "lung adenocarcinoma",
+    "pulmonary adenocarcinoma",
+    "adenocarcinoma of lung",
+    "lung adenocarcinoma"
+  ],
+  "respiratory tract-Diseased cells": [
+    "abnormal respiratory cells",
+    "atypical respiratory cells",
+    "respiratory tract abnormal cells",
+    "diseased lung cells"
+  ],
+  "respiratory tract-Negative samples": [
+    "normal respiratory cells",
+    "benign respiratory cells",
+    "normal lung cells",
+    "non-neoplastic respiratory cells"
+  ],
+  "Urine-HGUC": [
+    "high grade urothelial carcinoma",
+    "HGUC",
+    "high grade transitional cell carcinoma",
+    "high grade bladder cancer",
+    "urothelial carcinoma high grade"
+  ],
+  "Urine-AUC": [
+    "atypical urothelial cells",
+    "AUC",
+    "atypical transitional cells",
+    "suspicious urothelial cells",
+    "urothelial atypia"
+  ],
+  "Urine-SHGUC": [
+    "suspicious for high grade urothelial carcinoma",
+    "SHGUC",
+    "suspicious for HGUC",
+    "suspicious high grade urothelial cells"
+  ],
+  "Urine-NILM": [
+    "negative for intraepithelial lesion or malignancy",
+    "NILM",
+    "normal urine cells",
+    "benign urine cells",
+    "no malignancy"
+  ],
+  "Serous effusion-Breast cancer": [
+    "breast cancer cells in effusion",
+    "metastatic breast cancer",
+    "breast adenocarcinoma cells",
+    "breast carcinoma in effusion"
+  ],
+  "Serous effusion-Ovarian cancer": [
+    "ovarian cancer cells in effusion",
+    "metastatic ovarian cancer",
+    "ovarian adenocarcinoma cells",
+    "ovarian carcinoma in effusion"
+  ],
+  "Serous effusion-adenocarcinoma": [
+    "adenocarcinoma cells in effusion",
+    "metastatic adenocarcinoma",
+    "adenocarcinoma in serous fluid"
+  ],
+  "Serous effusion-Diseased cells": [
+    "atypical cells in effusion",
+    "suspicious cells in serous fluid",
+    "abnormal effusion cells"
+  ],
+  "Serous effusion-Negative samples": [
+    "benign effusion cells",
+    "normal serous fluid",
+    "reactive mesothelial cells",
+    "non-neoplastic effusion"
+  ],
+  "dysbacteriosis_herpes_act": [
+    "dysbacteriosis",
+    "herpes infection",
+    "actinomyces infection",
+    "bacterial vaginosis",
+    "vaginal dysbacteriosis",
+    "herpes simplex virus",
+    "HSV",
+    "actinomyces"
+  ],
+  "vaginalis": [
+    "trichomonas vaginalis",
+    "trichomoniasis",
+    "trichomonas infection",
+    "vaginal trichomoniasis"
+  ],
+  "monilia": [
+    "candida",
+    "candidiasis",
+    "yeast infection",
+    "fungal infection",
+    "candida albicans",
+    "monilia infection"
+  ],
+  "normal": [
+    "normal cells",
+    "benign cells",
+    "non-neoplastic cells",
+    "negative for malignancy",
+    "within normal limits",
+    "WNL",
+    "no abnormality detected"
+  ],
+  "ec": [
+    "endocervical cells",
+    "endocervical columnar cells",
+    "glandular cells",
+    "columnar epithelial cells"
+  ]
+}
