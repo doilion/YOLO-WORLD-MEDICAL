@@ -9,11 +9,23 @@ from .mm_backbone import (
     PseudoLanguageBackbone,
     CLIPAdapterLanguageBackbone
 )
+from .enhanced_medical_adapter import (
+    EnhancedMedicalCLIPAdapter,
+    MedicalTermAdapter,
+    OrganSpecificAdapter,
+    create_medical_adapter_config,
+    create_organ_adapter_config
+)
 
 __all__ = [
     'MultiModalYOLOBackbone',
     'HuggingVisionBackbone',
     'HuggingCLIPLanguageBackbone',
     'PseudoLanguageBackbone',
-    'CLIPAdapterLanguageBackbone'
+    'CLIPAdapterLanguageBackbone',
+    'EnhancedMedicalCLIPAdapter',
+    'MedicalTermAdapter',
+    'OrganSpecificAdapter',
+    'create_medical_adapter_config',
+    'create_organ_adapter_config'
 ]

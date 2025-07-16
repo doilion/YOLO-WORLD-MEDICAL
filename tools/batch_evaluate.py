@@ -2,6 +2,7 @@
 """
 批量评估脚本
 支持多个数据集类别和两种评估模式的批量评估
+    脚本还没完善好 目前还是存在着运行的时候的bug
 """
 
 import os
@@ -13,14 +14,15 @@ import argparse
 import sys
 
 # 数据集类别定义
-DATASET_TYPES = ['all', 'urine', 'thyroid', 'serousy', 'respiratory'] # ['all', 'urine', 'thyroid', 'serous', 'respiratory', 'tct']
+DATASET_TYPES = ['urine', 'thyroid', 'serousy', 'respiratory'] # ['all', 'urine', 'thyroid', 'serous', 'respiratory', 'tct']
 
 # 每个数据集的负样本类别映射
 NEGATIVE_CLASSES = {
-    'all': 'normal',
+    # 'all': 'normal',
     'urine': 'Urine-NILM',
     'thyroid': 'Thyroid gland-Negative samples',
     'serous': 'Serous effusion-Negative samples',
+    'serousy': 'Serous effusion-Negative samples',
     'respiratory': 'respiratory tract-Negative samples',
     # 'tct': 'normal'
 }
@@ -34,7 +36,7 @@ CONFIG_FILES = {
 }
 
 # 检查点文件路径
-CHECKPOINT_PATH = '/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
+CHECKPOINT_PATH = '/root/code/YOLO-World/work_dir/yolo_world_l_tbs/epoch_35.pth'
 
 def modify_config_for_dataset(config_path, dataset_type, use_exclude_evaluator=False):
     """修改配置文件以适应指定的数据集类型和评估器"""
@@ -48,15 +50,17 @@ def modify_config_for_dataset(config_path, dataset_type, use_exclude_evaluator=F
     content = content.replace(f"name = 'urine'", f"name = '{dataset_type}'")
     content = content.replace(f"name = 'thyroid'", f"name = '{dataset_type}'")
     content = content.replace(f"name = 'serous'", f"name = '{dataset_type}'")
+    content = content.replace(f"name = 'serousy'", f"name = '{dataset_type}'")
     content = content.replace(f"name = 'respiratory'", f"name = '{dataset_type}'")
     content = content.replace(f"name = 'tct'", f"name = '{dataset_type}'")
     
     # 根据数据集类型设置数据路径
     dataset_path_map = {
-        'all': '/root/datasets/all_5',
+        # 'all': '/root/datasets/all_5',
         'urine': '/root/datasets/Urine',
         'thyroid': '/root/datasets/Thyroid',
         'serous': '/root/datasets/Serous',
+        'serousy': '/root/datasets/Serous',
         'respiratory': '/root/datasets/respiratory',
         # 'tct': '/root/datasets/TCT'
     }

@@ -15,7 +15,7 @@ cd /root/code/YOLO-World
 
 # 示例1: 评估单个配置文件的所有数据集
 echo "=== 评估 yolo_world_l 配置的所有数据集 ==="
-python tools/batch_evaluate.py --config yolo_world_l --datasets all urine thyroid serous respiratory tct --gpu-count 1 --output-log results_yolo_world_l.json
+python tools/batch_evaluate.py --config yolo_world_l --datasets all urine thyroid serous respiratory --gpu-count 1 --output-log results_yolo_world_l.json
 
 # 示例2: 评估特定数据集
 echo "=== 评估 yolo_world_l_with_text 配置的特定数据集 ==="
