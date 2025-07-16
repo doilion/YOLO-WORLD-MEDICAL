@@ -25,7 +25,7 @@ __all__ = [
     'HuggingCLIPLanguageBackbone',
     'PseudoLanguageBackbone',
     'CLIPAdapterLanguageBackbone',
-    'PEFTCLIPLanguageBackbone'
+    'PEFTCLIPLanguageBackbone',
     'EnhancedMedicalCLIPAdapter',
     'MedicalTermAdapter',
     'OrganSpecificAdapter',
