@@ -8,7 +8,8 @@ from .mm_backbone import (
     HuggingCLIPLanguageBackbone,
     PseudoLanguageBackbone,
     CLIPAdapterLanguageBackbone,
-    PEFTCLIPLanguageBackbone
+    PEFTCLIPLanguageBackbone,
+    LLaMALanguageBackbone
 )
 
 from .enhanced_medical_adapter import (
@@ -26,6 +27,7 @@ __all__ = [
     'PseudoLanguageBackbone',
     'CLIPAdapterLanguageBackbone',
     'PEFTCLIPLanguageBackbone',
+    'LLaMALanguageBackbone',
     'EnhancedMedicalCLIPAdapter',
     'MedicalTermAdapter',
     'OrganSpecificAdapter',
