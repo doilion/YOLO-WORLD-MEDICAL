@@ -33,9 +33,6 @@ work_dirs/
 test111/
 test/
 
-# Large language models
-llama-2-7b-hf/
-
 # Data
 *.zip
 *.tar.gz
@@ -71,3 +68,21 @@ core.*
 # IDEs
 .idea/
 .claude/
+
+# Large language models
+llama-2-7b-hf/
+Qwen/
+Qwen2*/
+qwen*/
+distilbert*/
+microsoft/
+DialoGPT*/
+dialogpt*/
+meta-llama/
+Llama-3.2*/
+llama3.2*/
+
+# Model cache directories
+transformers_cache/
+huggingface_hub/
+.cache/

@@ -9,7 +9,12 @@ from .mm_backbone import (
     PseudoLanguageBackbone,
     CLIPAdapterLanguageBackbone,
     PEFTCLIPLanguageBackbone,
-    LLaMALanguageBackbone
+    LLaMALanguageBackbone,
+    QwenLanguageBackbone,
+    DistilBERTLanguageBackbone,
+    DialoGPTLanguageBackbone,
+    Llama32_1BLanguageBackbone,
+    Llama32_3BLanguageBackbone
 )
 
 from .enhanced_medical_adapter import (
@@ -28,6 +33,11 @@ __all__ = [
     'CLIPAdapterLanguageBackbone',
     'PEFTCLIPLanguageBackbone',
     'LLaMALanguageBackbone',
+    'QwenLanguageBackbone',
+    'DistilBERTLanguageBackbone',
+    'DialoGPTLanguageBackbone',
+    'Llama32_1BLanguageBackbone',
+    'Llama32_3BLanguageBackbone',
     'EnhancedMedicalCLIPAdapter',
     'MedicalTermAdapter',
     'OrganSpecificAdapter',
