@@ -32,10 +32,6 @@ work_dir/
 work_dirs/
 test111/
 test/
-<<<<<<< HEAD
-
-=======
->>>>>>> d87f651b1a9fecef8b14df7fa5e7953fa6a4f687
 
 # Data
 *.zip

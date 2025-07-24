@@ -14,7 +14,9 @@ from mmyolo.utils import is_metainfo_lower
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Train a detector')
-    parser.add_argument('config', default=r"/root/code/YOLO-World/configs/finetune_coco/all_5_yolo_world_l_dual_vlpan_2e-4_80e_8gpus_finetune_coco.py", help='train config file path')
+    parser.add_argument('--config', 
+                        default=r"/root/code/YOLO-World/configs/ours/yolo_world_l.py", # 暫時修改用來閲讀對應的代碼
+                        help='train config file path')
     parser.add_argument('--work-dir', default="../debug", help='the dir to save logs and models')
     parser.add_argument(
         '--amp',
