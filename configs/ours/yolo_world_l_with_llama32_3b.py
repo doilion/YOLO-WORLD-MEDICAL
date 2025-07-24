@@ -21,7 +21,7 @@ save_epoch_intervals = 1
 text_channels = 512  # Llama3.2输出维度
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 1.2e-5  # Llama3.2-3B推荐学习率，略低于1B
+base_lr = 1.25e-5  # Llama3.2-3B推荐学习率，略低于1B
 weight_decay = 0.05
 train_batch_size_per_gpu = 1  # 3B模型显存需求较高
 
@@ -84,12 +84,12 @@ model = dict(
             embed_dims=512,  # 输出特征维度
             aggregation_method='mean',  # 文本特征聚合方法
             max_length=512,  # 最大文本长度
-            frozen_modules=[],  # 不冻结，允许完全微调
-            use_lora=True,  # 推荐启用LoRA微调减少显存
-            lora_r=8,
-            lora_alpha=16,
-            lora_dropout=0.1,
-            lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+            frozen_modules=['all'],  # 冻结所有模块，类似CLIP-base
+            use_lora=False,  # 不使用LoRA
+            # lora_r=8,
+            # lora_alpha=16, 
+            # lora_dropout=0.1,
+            # lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,

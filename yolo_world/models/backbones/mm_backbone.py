@@ -10,7 +10,13 @@ from mmdet.utils import OptMultiConfig, ConfigType
 from transformers import (AutoTokenizer, AutoModel, CLIPTextConfig)
 from transformers import CLIPTextModelWithProjection as CLIPTP
 from transformers import LlamaTokenizer, LlamaModel, LlamaConfig
-from transformers import Qwen2Tokenizer, Qwen2Model, Qwen2Config
+# 条件导入Qwen2相关模块，兼容不同transformers版本
+try:
+    from transformers import Qwen2Tokenizer, Qwen2Model, Qwen2Config
+    QWEN2_AVAILABLE = True
+except ImportError:
+    print("Warning: Qwen2 models not available. Please upgrade transformers to >= 4.37.0 for Qwen2 support.")
+    QWEN2_AVAILABLE = False
 from transformers import DistilBertTokenizer, DistilBertModel, DistilBertConfig
 from transformers import GPT2Tokenizer, GPT2LMHeadModel, GPT2Config
 import torch.nn as nn
@@ -286,36 +292,30 @@ class QwenLanguageBackbone(BaseModule):
         self.max_length = max_length
         self.use_lora = use_lora
         
-        try:
-            self.tokenizer = Qwen2Tokenizer.from_pretrained(model_name)
-        except:
-            # 如果Qwen2Tokenizer不可用，尝试使用通用tokenizer
-            from transformers import AutoTokenizer
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        # 检查Qwen2是否可用
+        if not QWEN2_AVAILABLE:
+            raise ImportError(f"Qwen2模型不可用。请升级transformers到>=4.37.0版本以支持Qwen2模型。\n"
+                            f"当前transformers版本可能不支持{model_name}")
+        
+        # 使用Qwen2模型
+        self.tokenizer = Qwen2Tokenizer.from_pretrained(model_name)
             
         # 确保tokenizer有pad_token
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
+        qwen_config = Qwen2Config.from_pretrained(model_name)
             
+        # 尝试设置dropout（某些模型可能不支持这些属性）
         try:
-            qwen_config = Qwen2Config.from_pretrained(model_name)
+            qwen_config.hidden_dropout_prob = dropout
+            qwen_config.attention_probs_dropout_prob = dropout
         except:
-            # 如果Qwen2Config不可用，尝试使用通用config
-            from transformers import AutoConfig
-            qwen_config = AutoConfig.from_pretrained(model_name)
-            
-        qwen_config.hidden_dropout_prob = dropout
-        qwen_config.attention_probs_dropout_prob = dropout
+            pass
         
-        try:
-            self.model = Qwen2Model.from_pretrained(model_name, config=qwen_config)
-        except:
-            # 如果Qwen2Model不可用，尝试使用通用model
-            from transformers import AutoModel
-            self.model = AutoModel.from_pretrained(model_name, config=qwen_config)
+        self.model = Qwen2Model.from_pretrained(model_name, config=qwen_config)
         
         # 创建投影层，将Qwen输出映射到目标维度
-        qwen_hidden_size = getattr(qwen_config, 'hidden_size', 512)
+        qwen_hidden_size = qwen_config.hidden_size
         self.projection = nn.Linear(qwen_hidden_size, embed_dims)
         
         # LoRA配置

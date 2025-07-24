@@ -84,7 +84,7 @@ model = dict(
             embed_dims=512,  # 输出特征维度
             max_length=512,  # 最大文本长度
             dropout=0.1,  # Dropout设置
-            frozen_modules=[]  # 不冻结，允许微调
+            frozen_modules=['all']  # 冻结所有模块，类似CLIP-base
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,

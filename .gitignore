@@ -71,6 +71,8 @@ core.*
 
 # Large language models
 llama-2-7b-hf/
+llama-3.2-3b/
+llama-3.1-3b/
 Qwen/
 Qwen2*/
 qwen*/

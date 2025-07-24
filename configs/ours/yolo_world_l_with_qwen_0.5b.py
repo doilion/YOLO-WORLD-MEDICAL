@@ -21,9 +21,9 @@ save_epoch_intervals = 1
 text_channels = 512  # Qwen输出维度
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 2e-5  # Qwen推荐学习率，比LLaMA稍高
+base_lr = 8.3e-5  # 根据total_batch_size调整: 5e-5 × (120/72)
 weight_decay = 0.05
-train_batch_size_per_gpu = 2  # Qwen-0.5B显存需求较小，可增加batch_size
+train_batch_size_per_gpu = 20  # Qwen-0.5B显存需求较小，可增加batch_size
 
 # 预训练权重路径
 load_from='/home/25_liwenjie/code/YOLO-World-Medical/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -84,8 +84,8 @@ model = dict(
             embed_dims=512,  # 输出特征维度
             aggregation_method='mean',  # 文本特征聚合方法
             max_length=512,  # 最大文本长度
-            frozen_modules=[],  # 不冻结，允许完全微调
-            # use_lora=True,  # 可选：启用LoRA微调减少显存
+            frozen_modules=['all'],  # 冻结所有模块，类似CLIP-base
+            use_lora=False,  # 不使用LoRA
             # lora_r=8,
             # lora_alpha=16,
             # lora_dropout=0.1,
@@ -169,7 +169,7 @@ coco_train_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/tbs/all.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/25_classes_name.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -198,7 +198,7 @@ coco_val_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/tbs/all.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/25_classes_name.json',
                           pipeline=test_pipeline)
 
 val_dataloader = dict(dataset=coco_val_dataset)
@@ -246,7 +246,7 @@ train_cfg = dict(
 
 # 优化器配置 - 针对Qwen优化
 optim_wrapper = dict(
-    accumulative_counts=4,  # Qwen-0.5B显存需求较小，减少梯度累积
+    accumulative_counts=3,  # Qwen-0.5B显存需求较小，减少梯度累积
     clip_grad=dict(max_norm=1.0),  # Qwen推荐的梯度裁剪
     optimizer=dict(
         _delete_=True,

@@ -23,7 +23,7 @@ neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 base_lr = 1.25e-5  # 从8卡调整为2卡：5e-5 * (2/8) = 1.25e-5
 weight_decay = 0.05
-train_batch_size_per_gpu = 3  # 换了机器修改对应的需要的batch_size
+train_batch_size_per_gpu = 1  # 换了机器修改对应的需要的batch_size
 
 # 对应的这个需要看具体的文件
 load_from='/home/25_liwenjie/code/YOLO-World-Medical/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -81,11 +81,11 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='LLaMALanguageBackbone',  # 使用新的LLaMA编码器
-            model_name='meta-llama/Llama-2-7b-hf',  # 使用开放访问的LLaMA-7B模型
+            model_name='/home/25_liwenjie/code/YOLO-World-Medical/llama-2-7b-hf',  # 使用开放访问的LLaMA-7B模型
             embed_dims=512,  # 输出特征维度
             aggregation_method='mean',  # 文本特征聚合方法: mean/max/last
             max_length=512,  # 最大文本长度
-            frozen_modules=[],  # 可以冻结部分模块，如 ['layers.0', 'layers.1']
+            frozen_modules=['all'],  # 可以冻结部分模块，如 ['layers.0', 'layers.1']
             # use_lora=True,  # 启用LoRA微调
             # lora_r=8,  # LoRA rank
             # lora_alpha=16,  # LoRA alpha
