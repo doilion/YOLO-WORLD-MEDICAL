@@ -1,9 +1,14 @@
 # Copyright (c) Tencent Inc. All rights reserved.
-import importlib.metadata as importlib_metadata
+try:
+    # Python 3.8+
+    import importlib.metadata as importlib_metadata
+except ImportError:
+    # Python < 3.8
+    import importlib_metadata
 
 try:
     __version__ = importlib_metadata.version(__package__ or __name__)
-except importlib_metadata.PackageNotFoundError:
+except (importlib_metadata.PackageNotFoundError, AttributeError):
     __version__ = '0.0.0'
 
 
