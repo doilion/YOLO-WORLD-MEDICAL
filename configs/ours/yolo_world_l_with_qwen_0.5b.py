@@ -84,12 +84,7 @@ model = dict(
             embed_dims=512,  # 输出特征维度
             aggregation_method='mean',  # 文本特征聚合方法
             max_length=512,  # 最大文本长度
-            frozen_modules=['all'],  # 冻结所有模块，类似CLIP-base
-            use_lora=False,  # 不使用LoRA
-            # lora_r=8,
-            # lora_alpha=16,
-            # lora_dropout=0.1,
-            # lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]
+            frozen_modules=['all'],  # 冻结所有模块
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
