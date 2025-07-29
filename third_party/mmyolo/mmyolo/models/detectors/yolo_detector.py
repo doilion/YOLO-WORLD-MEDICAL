@@ -38,6 +38,7 @@ class YOLODetector(SingleStageDetector):
                  data_preprocessor: OptConfigType = None,
                  init_cfg: OptMultiConfig = None,
                  use_syncbn: bool = True):
+
         super().__init__(
             backbone=backbone,
             neck=neck,

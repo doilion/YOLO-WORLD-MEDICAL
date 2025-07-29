@@ -97,7 +97,7 @@ model = dict(
         # NMS的IoU阈值 - 重叠度高于此值的框将被抑制
         nms=dict(type='nms', iou_threshold=0.7),
         # 每张图片的最大检测数量
-        max_per_img=300,
+        max_per_img=300,   # 200 300 都行
         # 多标签预测配置
         multi_label=True
     ))
@@ -262,13 +262,14 @@ val_evaluator = dict(
     type='mmdet.CocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
-    # class_wise=True,
+    classwise=True,
     metric='bbox')
 
 test_evaluator = val_evaluator
 
 # 工作目录和日志配置
-work_dir = './work_dirs/yolo_world_l_medical'  # 训练输出目录
+# work_dir = './work_dirs/yolo_world_l_medical'  # 训练输出目录
+
 log_level = 'INFO'  # 日志级别
 log_processor = dict(
     type='LogProcessor',

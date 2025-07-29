@@ -152,6 +152,7 @@ class YOLOWorldDetector(YOLODetector):
             # 无法获取文本信息，抛出异常
             raise TypeError('batch_data_samples should be dict or list.')
 
+        # 如果这里我需要更改好已经提取出来了对应的文本特征以及图像特征的话 那代码在这方面去修改
         if txt_feats is not None:
             # 如果已有文本特征，只进行图像特征提取
             img_feats = self.backbone.forward_image(batch_inputs)

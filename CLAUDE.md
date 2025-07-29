@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 本文件为Claude Code (claude.ai/code) 在此代码库中工作时提供指导。
 
 ## 开发命令
@@ -61,7 +63,7 @@ python deploy/onnx_demo.py --onnx-file <onnx文件> --image <图像路径>
 
 ## 架构概览
 
-YOLO-World是一个实时开放词汇目标检测框架，结合了视觉和语言理解。架构组成：
+这是一个专门用于医学细胞检测的YOLO-World项目，支持25种医学细胞类型的识别。该项目结合了视觉和语言理解，支持开放词汇目标检测。架构组成：
 
 ### 核心组件
 
@@ -71,8 +73,9 @@ YOLO-World是一个实时开放词汇目标检测框架，结合了视觉和语�
    - 支持训练和测试的不同类别数量
 
 2. **多模态骨干网络** (`yolo_world/models/backbones/mm_backbone.py`):
-   - 结合图像骨干网络与文本编码器
-   - 处理两种模态的特征提取
+   - 结合图像骨干网络与文本编码器（支持CLIP和LLaMA-7B）
+   - 支持LoRA适配器进行高效微调
+   - 处理两种模态的特征提取和融合
 
 3. **YOLO-World检测头** (`yolo_world/models/dense_heads/yolo_world_head.py`):
    - 带有文本引导分类的检测头
@@ -84,10 +87,13 @@ YOLO-World是一个实时开放词汇目标检测框架，结合了视觉和语�
 
 ### 关键特性
 
+- **医学细胞检测**: 专门针对25种医学细胞类型优化
 - **开放词汇检测**: 基于文本提示检测物体
 - **多模态融合**: 结合视觉和语言特征
+- **多种文本编码器**: 支持CLIP和LLaMA-7B文本编码器
+- **LoRA适配**: 支持高效参数微调
 - **重参数化**: 通过嵌入词汇支持高效推理
-- **微调支持**: 可在自定义数据集上微调
+- **内存优化**: 解决了训练中的内存问题
 
 ## 配置系统
 
@@ -95,14 +101,36 @@ YOLO-World是一个实时开放词汇目标检测框架，结合了视觉和语�
 
 - `configs/pretrain/`: 预训练配置
 - `configs/finetune_coco/`: COCO数据集微调
-- `configs/ours/`: 特定用例的自定义配置
+- `configs/ours/`: 医学细胞检测的自定义配置
+- `configs/ours_test/`: 实验性配置和测试版本
 - `configs/segmentation/`: 分割模型配置
 
-### 自定义配置示例 (`configs/ours/yolo_world_l.py`):
-- 定义13个医学细胞类别
-- 使用学习率3e-4
-- 每GPU批次大小3
-- 加载预训练权重
+### 主要配置文件:
+
+1. **`configs/ours/yolo_world_l.py`** (冻结文本编码器):
+   - 支持25种医学细胞类型检测
+   - 冻结CLIP文本编码器参数，适用于快速微调
+   - 使用学习率2e-3，每GPU批次大小16
+
+2. **`configs/ours/yolo_world_l_with_text.py`** (训练文本编码器):
+   - 训练CLIP文本编码器参数，获得更好的文本理解
+   - 内存占用更优化
+
+3. **`configs/ours/yolo_world_l_with_llama.py`** (LLaMA文本编码器):
+   - 使用LLaMA-7B作为文本编码器
+   - 更强的语言理解能力，特别适合中文
+   - 学习率5e-5，batch size 1（内存需求大）
+
+## 支持的医学细胞类型
+
+项目专门针对25种医学细胞类型进行优化：
+
+- **宫颈细胞**: normal, ascus, asch, lsil, hsil_scc_omn, dysbacteriosis_herpes_act, ec
+- **浆膜腔积液**: Serous effusion-Diseased cells, Serous effusion-Ovarian cancer, Serous effusion-Breast cancer, Serous effusion-adenocarcinoma
+- **甲状腺**: Thyroid gland-Suspicious for Malignancy, Thyroid gland-Malignant tumour, Thyroid gland-Papillary cancer
+- **尿液**: Urine-SHGUC, Urine-AUC, Urine-HGUC
+- **呼吸道**: respiratory tract-Diseased cells, respiratory tract-Small cell carcinoma, respiratory tract-Squamous cell cinoma, respiratory tract-adenocarcinoma, respiratory tract-Suspicious for Malignancy
+- **其他**: agc_adenocarcinoma_em, vaginalis, monilia
 
 ## 数据管道
 
@@ -145,12 +173,25 @@ YOLO-World是一个实时开放词汇目标检测框架，结合了视觉和语�
 
 ## 已知依赖
 
+- Python >= 3.8
 - PyTorch >= 1.11.0
+- CUDA >= 11.6
 - MMDetection == 3.0.0
 - MMYOLO == 0.6.0
 - MMEngine >= 0.7.1
-- Transformers（用于文本处理）
+- MMCV == 2.0.0
+- Transformers（用于文本处理，支持LLaMA）
 - OpenCV（用于图像处理）
+
+### 安装方式
+```bash
+# 基本安装
+pip install torch wheel -q
+pip install -e .
+
+# 或使用requirements文件
+pip install -r requirements/basic_requirements.txt
+```
 
 ## 文件结构说明
 
@@ -160,3 +201,43 @@ YOLO-World是一个实时开放词汇目标检测框架，结合了视觉和语�
 - `tools/`: 训练和测试脚本
 - `demo/`: 推理演示和示例
 - `deploy/`: 部署和导出工具
+- `data/`: 医学细胞数据集和文本定义文件
+
+## 最近改进和优化
+
+### LLaMA-7B文本编码器支持
+- 新增LLaMA-7B作为替代文本编码器
+- 更强的中文和复杂文本理解能力
+- 配置文件：`configs/ours/yolo_world_l_with_llama.py`
+
+### LoRA适配器支持
+- 实现高效参数微调
+- 显著减少训练内存占用
+- 支持CLIP文本编码器的LoRA适配
+
+### 内存优化
+- 解决了优化器构造函数导致的内存问题
+- 优化了参数冻结策略
+- 支持混合精度训练和梯度累积
+
+### 训练策略改进
+- 动态类别数量支持（训练25类，测试可变）
+- 文本编码器冻结/训练的灵活配置
+- 学习率调度和权重衰减优化
+
+## 常见问题和解决方案
+
+### 内存不足
+- 使用 `--amp` 混合精度训练
+- 降低batch size（LLaMA配置建议batch size=1）
+- 冻结文本编码器参数
+
+### 训练不收敛
+- 检查学习率设置（LLaMA使用5e-5，CLIP使用2e-3）
+- 确保预训练权重正确加载
+- 验证数据集格式和类别定义
+
+### 文本编码器选择
+- **CLIP（冻结）**: 快速微调，内存占用高
+- **CLIP（训练）**: 更好文本理解，内存优化
+- **LLaMA-7B**: 最强语言能力，内存需求大

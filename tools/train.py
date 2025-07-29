@@ -3,6 +3,12 @@ import argparse
 import logging
 import os
 import os.path as osp
+import sys
+
+# 添加项目根目录到Python路径，解决yolo_world模块导入问题
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from mmengine.config import Config, DictAction
 from mmengine.logging import print_log
@@ -15,7 +21,7 @@ from mmyolo.utils import is_metainfo_lower
 def parse_args():
     parser = argparse.ArgumentParser(description='Train a detector')
     parser.add_argument('--config', 
-                        default=r"/root/code/YOLO-World/configs/ours/yolo_world_l.py", # 暫時修改用來閲讀對應的代碼
+                        default=r"/root/code/YOLO-World/configs/ours/yolo_world_l.py", 
                         help='train config file path')
     parser.add_argument('--work-dir', default="../debug", help='the dir to save logs and models')
     parser.add_argument(

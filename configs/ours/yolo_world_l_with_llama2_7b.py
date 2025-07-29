@@ -81,12 +81,12 @@ model = dict(
             embed_dims=512,  # 输出特征维度
             aggregation_method='mean',  # 文本特征聚合方法: mean/max/last
             max_length=512,  # 最大文本长度
-            frozen_modules=[],  # 可以冻结部分模块，如 ['layers.0', 'layers.1']
-            use_lora=True,  # 启用LoRA微调
-            lora_r=8,  # LoRA rank
-            lora_alpha=16,  # LoRA alpha
-            lora_dropout=0.1,  # LoRA dropout
-            lora_target_modules=["q_proj", "v_proj", "k_proj", "o_proj"]  # LoRA目标模块
+            frozen_modules=['all'],  # 可以冻结部分模块，如 ['layers.0', 'layers.1']
+            use_lora=False,  # 启用LoRA微调
+            # lora_r=8,  # LoRA rank
+            # lora_alpha=16,  # LoRA alpha
+            # lora_dropout=0.1,  # LoRA dropout
+            # lora_target_modules=["q_proj", "v_proj", "k_proj", "o_proj"]  # LoRA目标模块
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
@@ -260,16 +260,16 @@ optim_wrapper = dict(
         lr=base_lr,
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
-    paramwise_cfg=dict(
-        # 为LLaMA不同层设置不同学习率
-        custom_keys={
-            'backbone.text_model.model.layers.0': dict(lr_mult=0.1),  # 较早层使用更小学习率
-            'backbone.text_model.model.layers.1': dict(lr_mult=0.1),
-            'backbone.text_model.model.layers.2': dict(lr_mult=0.2),
-            'backbone.text_model.model.layers.3': dict(lr_mult=0.2),
-            'backbone.text_model.projection': dict(lr_mult=2.0),  # 投影层使用更大学习率
-            'backbone.text_model.model.lora_': dict(lr_mult=1.0),  # LoRA参数
-        }),
+    # paramwise_cfg=dict(
+    #     # 为LLaMA不同层设置不同学习率
+    #     custom_keys={
+    #         'backbone.text_model.model.layers.0': dict(lr_mult=0.1),  # 较早层使用更小学习率
+    #         'backbone.text_model.model.layers.1': dict(lr_mult=0.1),
+    #         'backbone.text_model.model.layers.2': dict(lr_mult=0.2),
+    #         'backbone.text_model.model.layers.3': dict(lr_mult=0.2),
+    #         'backbone.text_model.projection': dict(lr_mult=2.0),  # 投影层使用更大学习率
+    #         'backbone.text_model.model.lora_': dict(lr_mult=1.0),  # LoRA参数
+    #     }),
     constructor='YOLOWv5OptimizerConstructor')
 
 # 训练的时候设置的一个评估器
