@@ -12,7 +12,7 @@ custom_imports = dict(
 # 模型参数
 num_classes = 24
 num_training_classes = 24
-max_epochs = 50
+max_epochs = 100
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
 text_channels = 512
@@ -22,9 +22,9 @@ base_lr = 2e-4
 weight_decay = 0.05
 
 # 可以使用更大的batch_size！
-train_batch_size_per_gpu = 12  # 从原来的3增加到6
+train_batch_size_per_gpu = 12
 load_from = '/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
-persistent_workers = True
+persistent_workers = False
 
 # 模型配置 - 使用零分配backbone
 model = dict(
