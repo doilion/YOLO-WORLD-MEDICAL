@@ -41,8 +41,7 @@ class ImagePromptEncoder(nn.Module):
         self.image_encoder.eval()
         with torch.no_grad(), torch.cuda.amp.autocast(enabled=True):
             embeddings = self.image_encoder(images).image_embeds
-            embeddings = embeddings / embeddings.norm(
-                p=2, dim=-1, keepdim=True)
+            embeddings = F.normalize(embeddings, p=2, dim=-1, eps=1e-6)
         return embeddings
 
     def train(self, mode=True):
@@ -109,7 +108,7 @@ class ImagePromptEncoder(nn.Module):
                 sample_embeddings) + sample_embeddings
             embeddings[ind, class_inds_per_image] = embeddings[
                 ind, class_inds_per_image] * 0 + sample_embeddings
-        embeddings = embeddings / embeddings.norm(p=2, dim=-1, keepdim=True)
+        embeddings = F.normalize(embeddings, p=2, dim=-1, eps=1e-6)
         return embeddings
 
 

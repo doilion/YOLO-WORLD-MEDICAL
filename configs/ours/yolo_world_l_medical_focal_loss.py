@@ -88,7 +88,6 @@ model = dict(
                     
                     # 可疑恶性 - 高权重
                     'Thyroid gland-Suspicious for Malignancy': 2.0,
-                    'respiratory tract-Suspicious for Malignancy': 2.0,
                     'lsil': 1.8,
                     'Urine-AUC': 1.8,
                     

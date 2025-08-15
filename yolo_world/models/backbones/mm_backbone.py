@@ -1730,8 +1730,8 @@ class LLaMALanguageBackbone(BaseModule):
         # 投影到目标维度
         txt_feats = self.projection(txt_feats)
         
-        # L2归一化
-        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+        # L2归一化（添加eps防止除零造成NaN）
+        txt_feats = F.normalize(txt_feats, p=2, dim=-1, eps=1e-6)
         
         # 重塑为期望的形状 (batch_size, num_classes, embed_dims)
         txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
@@ -1763,3 +1763,230 @@ class LLaMALanguageBackbone(BaseModule):
         """设置模型为训练模式，同时保持冻结的模块为评估模式"""
         super().train(mode)
         self._freeze_modules()
+
+
+@MODELS.register_module()
+class QwenPromptLearningBackbone(BaseModule):
+    """Qwen with Prompt Learning for YOLO-World
+    
+    实现Soft Prompt + Descriptive Text策略：
+    - 可学习的prompt embeddings
+    - 使用详细的类别描述文本
+    - 仅训练prompt参数，冻结Qwen模型
+    
+    Args:
+        model_name (str): Qwen model name, default "Qwen/Qwen2-0.5B"
+        embed_dims (int): Output embedding dimensions, default 512
+        prompt_length (int): Number of learnable prompt tokens, default 10
+        prompt_init (str): Prompt initialization method ("random", "pretrained")
+        prompt_dropout (float): Dropout rate for prompt embeddings
+        use_descriptive_text (bool): Whether to use descriptive text
+        descriptive_text_path (str): Path to descriptive text JSON file
+        frozen_modules (list): List of module names to freeze (default ["all"])
+        aggregation_method (str): Method to aggregate token features ("mean", "max", "last")
+        max_length (int): Maximum text sequence length
+        init_cfg (dict): Initialization config
+    """
+    
+    def __init__(self,
+                 model_name: str = "Qwen/Qwen2-0.5B",
+                 embed_dims: int = 512,
+                 prompt_length: int = 10,
+                 prompt_init: str = "random",
+                 prompt_dropout: float = 0.1,
+                 use_descriptive_text: bool = True,
+                 descriptive_text_path: str = None,
+                 frozen_modules: Sequence[str] = ("all",),
+                 aggregation_method: str = "mean",
+                 max_length: int = 512,
+                 init_cfg: OptMultiConfig = None) -> None:
+        
+        super().__init__(init_cfg=init_cfg)
+        
+        # 检查Qwen2是否可用
+        if not QWEN2_AVAILABLE:
+            raise ImportError(f"Qwen2模型不可用。请升级transformers到>=4.37.0版本以支持Qwen2模型。")
+        
+        self.embed_dims = embed_dims
+        self.prompt_length = prompt_length
+        self.prompt_init = prompt_init
+        self.prompt_dropout = prompt_dropout
+        self.frozen_modules = frozen_modules
+        self.aggregation_method = aggregation_method
+        self.max_length = max_length
+        
+        # 加载Qwen2模型和tokenizer
+        self.tokenizer = Qwen2Tokenizer.from_pretrained(model_name)
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
+            
+        qwen_config = Qwen2Config.from_pretrained(model_name)
+        self.model = Qwen2Model.from_pretrained(model_name, config=qwen_config)
+        
+        # 获取模型的hidden size
+        self.hidden_size = qwen_config.hidden_size
+        
+        # 创建可学习的prompt embeddings
+        self._init_prompt_embeddings()
+        
+        # 创建投影层
+        self.projection = nn.Linear(self.hidden_size, embed_dims)
+        
+        # Dropout层
+        self.prompt_dropout_layer = nn.Dropout(prompt_dropout)
+        
+        # 冻结Qwen模型参数
+        self._freeze_modules()
+    
+    def _init_prompt_embeddings(self):
+        """初始化prompt embeddings"""
+        if self.prompt_init == "random":
+            # 更稳定的随机初始化
+            self.prompt_embeddings = nn.Parameter(
+                torch.zeros(self.prompt_length, self.hidden_size)
+            )
+            # 使用更保守的Xavier初始化
+            nn.init.xavier_uniform_(self.prompt_embeddings, gain=0.01)  # 进一步降低gain
+        elif self.prompt_init == "pretrained":
+            # 使用预训练token的平均值初始化，更安全的方式
+            sample_text = "medical cell detection image analysis"
+            tokenized = self.tokenizer(sample_text, return_tensors="pt")
+            with torch.no_grad():
+                # 直接使用embed_tokens避免完整前向传播
+                sample_embeds = self.model.embed_tokens(tokenized["input_ids"])
+                # 确保数值稳定性
+                init_embeds = torch.clamp(sample_embeds.mean(dim=1), -1.0, 1.0)
+                init_embeds = init_embeds.expand(self.prompt_length, -1)
+            self.prompt_embeddings = nn.Parameter(init_embeds.detach().clone())
+        else:
+            raise ValueError(f"Unknown prompt initialization method: {self.prompt_init}")
+    
+    def _freeze_modules(self):
+        """冻结Qwen模型的所有参数"""
+        for param in self.model.parameters():
+            param.requires_grad = False
+    
+    def forward_tokenized(self, text: List[List[str]]):
+        """处理文本并返回tokenized结果"""
+        num_per_batch = [len(t) for t in text]
+        assert max(num_per_batch) == min(num_per_batch), (
+            "number of sequences not equal in batch")
+        
+        # 简化的文本处理
+        flattened_text = list(itertools.chain(*text))
+        processed_text = []
+        for t in flattened_text:
+            if isinstance(t, list) and len(t) > 0:
+                processed_text.append(t[0])
+            elif isinstance(t, str):
+                processed_text.append(t)
+            else:
+                processed_text.append(str(t))
+        flattened_text = processed_text
+        
+        # Tokenize文本
+        tokenized = self.tokenizer(
+            flattened_text,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=self.max_length - self.prompt_length  # 为prompt预留空间
+        )
+        tokenized = tokenized.to(self.model.device)
+        return tokenized, num_per_batch
+    
+    def forward(self, text: List[List[str]]) -> Tensor:
+        """前向传播，结合soft prompt和描述文本"""
+        tokenized, num_per_batch = self.forward_tokenized(text)
+        total_sequences = tokenized["input_ids"].shape[0]  # 这是 batch_size * num_classes
+        actual_batch_size = len(text)  # 真实的batch size
+        num_classes = num_per_batch[0]  # 每个batch的类别数
+        
+        # 获取文本的token embeddings
+        text_embeds = self.model.embed_tokens(tokenized["input_ids"])
+        
+        # 优化：所有序列共享相同的prompt（class-agnostic prompt）
+        # 使用广播而不是显式扩展以节省显存
+        shared_prompt = self.prompt_embeddings.unsqueeze(0)  # (1, prompt_length, hidden_size)
+        shared_prompt = self.prompt_dropout_layer(shared_prompt)
+        # 使用repeat而不是expand - repeat会创建实际的副本但在某些情况下更稳定
+        prompt_embeds = shared_prompt.repeat(total_sequences, 1, 1)
+        
+        # 拼接prompt和文本embeddings
+        full_embeds = torch.cat([prompt_embeds, text_embeds], dim=1)
+        
+        # 创建attention mask
+        prompt_mask = torch.ones(total_sequences, self.prompt_length, device=full_embeds.device)
+        full_mask = torch.cat([prompt_mask, tokenized["attention_mask"]], dim=1)
+        
+        # Forward through Qwen model
+        outputs = self.model(
+            inputs_embeds=full_embeds,
+            attention_mask=full_mask
+        )
+        
+        # 获取输出特征
+        hidden_states = outputs.last_hidden_state
+        
+        # 聚合特征（只考虑文本部分，不包括prompt）
+        text_start_idx = self.prompt_length
+        text_hidden_states = hidden_states[:, text_start_idx:, :]
+        text_mask = tokenized["attention_mask"]
+        
+        # 根据聚合方法处理特征
+        if self.aggregation_method == "mean":
+            if text_mask is not None:
+                # 计算masked mean，增强数值稳定性
+                mask_expanded = text_mask.unsqueeze(-1).expand(text_hidden_states.size()).float()
+                sum_embeddings = torch.sum(text_hidden_states * mask_expanded, dim=1)
+                sum_mask = torch.clamp(mask_expanded.sum(dim=1), min=1e-6)  # 增大最小值防止不稳定
+                txt_feats = sum_embeddings / sum_mask
+                # 添加NaN检查和修复
+                nan_mask = torch.isnan(txt_feats)
+                if nan_mask.any():
+                    txt_feats = torch.where(nan_mask, torch.zeros_like(txt_feats), txt_feats)
+            else:
+                txt_feats = text_hidden_states.mean(dim=1)
+        elif self.aggregation_method == "max":
+            txt_feats = text_hidden_states.max(dim=1)[0]
+        elif self.aggregation_method == "last":
+            # 使用最后一个非padding token的特征
+            if text_mask is not None:
+                sequence_lengths = text_mask.sum(dim=1) - 1  # -1 for 0-indexing
+                sequence_lengths = torch.clamp(sequence_lengths, min=0)  # 防止负索引
+                txt_feats = text_hidden_states[torch.arange(text_hidden_states.size(0)), sequence_lengths]
+            else:
+                txt_feats = text_hidden_states[:, -1, :]
+        else:
+            raise ValueError(f"Unknown aggregation method: {self.aggregation_method}")
+        
+        # 投影到目标维度
+        txt_feats = self.projection(txt_feats)
+        
+        # 更稳定的L2归一化
+        # 先检查并修复任何NaN或inf值
+        txt_feats = torch.where(torch.isnan(txt_feats) | torch.isinf(txt_feats), 
+                               torch.zeros_like(txt_feats), txt_feats)
+        
+        # L2归一化，使用更大的eps和安全检查
+        norms = torch.norm(txt_feats, p=2, dim=-1, keepdim=True)
+        norms = torch.clamp(norms, min=1e-4)  # 防止范数过小
+        txt_feats = txt_feats / norms
+        
+        # 重塑为期望的形状
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+        
+        return txt_feats
+    
+    def get_prompt_embeddings(self):
+        """获取当前的prompt embeddings（用于可视化或分析）"""
+        return self.prompt_embeddings.detach()
+    
+    def train(self, mode=True):
+        """设置训练模式，但保持Qwen模型为eval模式"""
+        super().train(mode)
+        # 始终保持Qwen模型为eval模式
+        self.model.eval()
+        for module in self.model.modules():
+            if isinstance(module, nn.Dropout):
+                module.eval()

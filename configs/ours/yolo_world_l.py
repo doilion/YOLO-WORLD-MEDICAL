@@ -58,8 +58,6 @@ classes = [
     "respiratory tract-Small cell carcinoma",
     "respiratory tract-Squamous cell cinoma",
     "respiratory tract-adenocarcinoma"
-    # ,
-    # "respiratory tract-Suspicious for Malignancy"
 ]
 
 model = dict(
@@ -159,7 +157,7 @@ coco_train_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -189,7 +187,7 @@ coco_val_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
                           pipeline=test_pipeline)
 
 val_dataloader = dict(dataset=coco_val_dataset)

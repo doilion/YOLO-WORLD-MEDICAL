@@ -13,8 +13,8 @@ custom_imports = dict(
     imports=['yolo_world'],
     allow_failed_imports=False)
 
-num_classes = 25
-num_training_classes = 25  # 与检测类别数保持一致
+num_classes = 24
+num_training_classes = 24  # 与检测类别数保持一致
 max_epochs = 50
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
@@ -23,7 +23,7 @@ neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 base_lr = 8.3e-5  # 根据total_batch_size调整: 5e-5 × (120/72)
 weight_decay = 0.05
-train_batch_size_per_gpu = 20  # Qwen-0.5B显存需求较小，可增加batch_size
+train_batch_size_per_gpu = 20
 
 # 预训练权重路径
 load_from='/home/25_liwenjie/code/YOLO-World-Medical/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -38,7 +38,7 @@ visualizer = dict(
     ],
     name='visualizer')
 
-# 25类医疗细胞类别定义
+# 24类医疗细胞类别定义
 classes = [
     "normal",
     "ascus",
@@ -63,8 +63,7 @@ classes = [
     "Urine-HGUC",
     "respiratory tract-Small cell carcinoma",
     "respiratory tract-Squamous cell cinoma",
-    "respiratory tract-adenocarcinoma",
-    "respiratory tract-Suspicious for Malignancy"
+    "respiratory tract-adenocarcinoma"
 ]
 
 # 模型配置
@@ -165,7 +164,7 @@ coco_train_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/25_classes_name.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -194,7 +193,7 @@ coco_val_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/25_classes_name.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
                           pipeline=test_pipeline)
 
 val_dataloader = dict(dataset=coco_val_dataset)
@@ -277,32 +276,3 @@ env_cfg = dict(
     dist_cfg=dict(backend='nccl'))
 
 resume = False
-
-# Qwen-0.5B使用说明
-"""
-Qwen2-0.5B相比LLaMA-7B的优势：
-
-1. 显存需求：
-   - Qwen2-0.5B: ~12GB (vs LLaMA-7B: ~24GB)
-   - 可使用更大的batch_size (2 vs 1)
-   - 梯度累积可减少到4
-
-2. 训练速度：
-   - 训练速度提升约40-60%
-   - 更快的收敛速度
-
-3. 中文理解：
-   - 专门针对中文优化
-   - 更好的医疗术语理解
-   - 支持中英文混合场景
-
-4. 模型部署：
-   - 更适合边缘设备部署
-   - 推理速度更快
-   - 内存占用更少
-
-推荐硬件配置：
-- RTX 3080 (16GB): batch_size=2, 梯度累积4
-- RTX 4090 (24GB): batch_size=3, 梯度累积3
-- A100 (40GB): batch_size=4, 梯度累积2
-"""

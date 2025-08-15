@@ -9,8 +9,8 @@ custom_imports = dict(
     imports=['yolo_world'],
     allow_failed_imports=False)
 
-num_classes = 25
-num_training_classes = 25  # 与检测类别数保持一致
+num_classes = 24
+num_training_classes = 24  # 与检测类别数保持一致
 max_epochs = 50
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
@@ -57,8 +57,7 @@ classes = [
     "Urine-HGUC",
     "respiratory tract-Small cell carcinoma",
     "respiratory tract-Squamous cell cinoma",
-    "respiratory tract-adenocarcinoma",
-    "respiratory tract-Suspicious for Malignancy"
+    "respiratory tract-adenocarcinoma"
 ]
 
 model = dict(
@@ -163,7 +162,7 @@ coco_train_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/root/code/YOLO-World/data/texts/25_classes_name.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -193,7 +192,7 @@ coco_val_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/root/code/YOLO-World/data/texts/25_classes_name.json',
+                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
                           pipeline=test_pipeline)
 
 val_dataloader = dict(dataset=coco_val_dataset)
