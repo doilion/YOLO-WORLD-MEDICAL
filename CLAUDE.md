@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./tools/dist_train.sh configs/ours/yolo_world_l.py 8 --amp
 
 # 直接训练（单GPU）
-python train.py --config <配置文件> --work-dir <输出目录>
+python tools/train.py <配置文件> --work-dir <输出目录>
 ```
 
 ### 测试/评估
@@ -28,6 +28,33 @@ python train.py --config <配置文件> --work-dir <输出目录>
 
 # 单GPU测试
 python tools/test.py <配置文件> <检查点文件>
+
+# 批量评估多个数据集
+python tools/batch_evaluate.py --config <配置名> --datasets <数据集名> --gpu-count <GPU数> --output-log <输出文件>
+
+# 快速评估脚本
+./tools/quick_eval.sh
+
+# 运行单元测试
+pytest
+pytest --xdoctest --xdoctest-style=auto
+pytest third_party/mmyolo/tests/
+```
+
+### 代码检查和格式化
+```bash
+# 安装并运行pre-commit（推荐）
+pip install pre-commit
+pre-commit install
+pre-commit run --all-files
+
+# 单独运行各个工具
+flake8 yolo_world/ --max-line-length=79
+isort yolo_world/ --line-length=79 --multi-line-output=0
+yapf -r -i yolo_world/
+codespell --skip="*.ipynb" --quiet-level=3
+docformatter --in-place --wrap-descriptions=79 yolo_world/
+pyupgrade --py36-plus yolo_world/**/*.py
 ```
 
 ### 演示和推理
@@ -59,6 +86,9 @@ python deploy/export_onnx.py --config <配置> --checkpoint <检查点>
 
 # ONNX推理演示
 python deploy/onnx_demo.py --onnx-file <onnx文件> --image <图像路径>
+
+# TFLite导出（支持INT8量化）
+python deploy/export_tflite.py --config <配置> --checkpoint <检查点> --quantize
 ```
 
 ### 预计算文本特征
@@ -76,6 +106,13 @@ python tools/extract_text_features.py \
     --encoder qwen \
     --model-name Qwen/Qwen-7B
 
+# 提取LLaMA文本特征
+python tools/extract_text_features.py \
+    --text-path data/texts/24_classes_name.json \
+    --output embeddings/llama_features.pth \
+    --encoder llama \
+    --model-name meta-llama/Llama-2-7b-hf
+
 # 使用预计算特征训练
 ./tools/dist_train.sh configs/ours/yolo_world_l_static_features.py 8 --amp
 ```
@@ -92,7 +129,7 @@ python tools/extract_text_features.py \
    - 支持训练和测试的不同类别数量
 
 2. **多模态骨干网络** (`yolo_world/models/backbones/mm_backbone.py`):
-   - 结合图像骨干网络与文本编码器（支持CLIP和LLaMA-7B）
+   - 结合图像骨干网络与文本编码器（支持CLIP、LLaMA、Qwen、BERT）
    - 支持LoRA适配器进行高效微调
    - 处理两种模态的特征提取和融合
 
@@ -109,7 +146,7 @@ python tools/extract_text_features.py \
 - **医学细胞检测**: 专门针对25种医学细胞类型优化
 - **开放词汇检测**: 基于文本提示检测物体
 - **多模态融合**: 结合视觉和语言特征
-- **多种文本编码器**: 支持CLIP、LLaMA-7B、Qwen2等文本编码器
+- **多种文本编码器**: 支持CLIP、LLaMA-7B、Qwen2、BERT等文本编码器
 - **LoRA适配**: 支持高效参数微调
 - **预计算文本特征**: 显存减少2-4GB，训练速度提升20-30%
 - **重参数化**: 通过嵌入词汇支持高效推理
@@ -149,6 +186,10 @@ python tools/extract_text_features.py \
 5. **`configs/ours/yolo_world_l_direct_static.py`** (直接静态特征):
    - 完全不加载CLIP编码器，彻底节省显存
    - 适用于显存严重不足的环境
+
+6. **`configs/ours/yolo_world_l_with_lora.py`** (LoRA微调):
+   - 使用LoRA适配器进行高效参数微调
+   - 大幅减少可训练参数数量
 
 ## 支持的医学细胞类型
 
@@ -192,6 +233,7 @@ python tools/extract_text_features.py \
 - 推荐大模型使用多GPU训练
 - 默认每轮保存检查点
 - 支持梯度检查点以提高内存效率
+- 支持梯度累积用于模拟更大批次大小
 
 ## 部署选项
 
@@ -271,6 +313,7 @@ pip install -r requirements/basic_requirements.txt
 - 使用 `--amp` 混合精度训练
 - 降低batch size（LLaMA配置建议batch size=1）
 - 冻结文本编码器参数
+- 使用预计算文本特征
 
 ### 训练不收敛
 - 检查学习率设置（LLaMA使用5e-5，CLIP使用2e-3）

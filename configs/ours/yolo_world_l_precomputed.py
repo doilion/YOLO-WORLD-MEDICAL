@@ -2,6 +2,8 @@
 使用预计算特征的YOLO-World配置 - 多机训练优化版
 专门针对多节点分布式训练优化，解决SyncBN稳定性问题
 """
+
+# ========== 基础配置 ==========
 _base_ = ('../../third_party/mmyolo/configs/yolov8/'
           'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
 
@@ -9,7 +11,7 @@ custom_imports = dict(
     imports=['yolo_world', 'yolo_world.models.backbones.precomputed_backbone'],
     allow_failed_imports=False)
 
-# 模型参数
+# ========== 模型参数 ==========
 num_classes = 24
 num_training_classes = 24
 max_epochs = 100
@@ -18,16 +20,18 @@ save_epoch_intervals = 1  # 每个epoch保存
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
+
+# ========== 训练参数 ==========
 base_lr = 5e-5
 weight_decay = 0.05
-
-# 批次大小配置 - 多机训练建议适中的batch size
 train_batch_size_per_gpu = 12  # 每GPU 12张，8卡总共96张
 val_batch_size_per_gpu = 12   # 验证时保持和训练一致
-load_from = '/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
 
-# 模型配置 - 使用预计算backbone
+# ========== 预训练权重 ==========
+load_from = '/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
+
+# ========== 模型配置 ==========
 model = dict(
     type='YOLOWorldDetector',
     mm_neck=True,
@@ -65,7 +69,7 @@ model = dict(
         multi_label=True
     ))
 
-# 类别定义
+# ========== 类别定义 ==========
 classes = [
     "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
     "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
@@ -77,7 +81,8 @@ classes = [
     "respiratory tract-Squamous cell cinoma", "respiratory tract-adenocarcinoma"
 ]
 
-# 数据管道配置
+# ========== 数据管道配置 ==========
+# 文本转换
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -89,6 +94,7 @@ text_transform = [
                     'flip_direction', 'texts'))
 ]
 
+# Mosaic和仿射变换
 mosaic_affine_transform = [
     dict(
         type='MultiModalMosaic',
@@ -105,6 +111,7 @@ mosaic_affine_transform = [
         border_val=(114, 114, 114))
 ]
 
+# 训练管道
 train_pipeline = [
     *_base_.pre_transform,
     *mosaic_affine_transform,
@@ -118,6 +125,7 @@ train_pipeline = [
 
 train_pipeline_stage2 = [*_base_.train_pipeline_stage2[:-1], *text_transform]
 
+# ========== 数据集配置 ==========
 # 训练数据集
 coco_train_dataset = dict(
     _delete_=True,
@@ -132,7 +140,7 @@ coco_train_dataset = dict(
     class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
     pipeline=train_pipeline)
 
-# 多机训练优化的数据加载器
+# 训练数据加载器 - 多机优化
 train_dataloader = dict(
     persistent_workers=persistent_workers,
     batch_size=train_batch_size_per_gpu,
@@ -170,6 +178,7 @@ coco_val_dataset = dict(
     class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
     pipeline=test_pipeline)
 
+# 验证数据加载器
 val_dataloader = dict(
     batch_size=val_batch_size_per_gpu,
     num_workers=4,  # 验证时也减少worker
@@ -182,7 +191,8 @@ val_dataloader = dict(
 
 test_dataloader = val_dataloader
 
-# 训练策略配置 - 多机优化
+# ========== 训练策略配置 ==========
+# 默认钩子 - 多机优化
 default_hooks = dict(
     timer=dict(type='IterTimerHook'),
     logger=dict(
@@ -204,7 +214,7 @@ default_hooks = dict(
     sampler_seed=dict(type='DistSamplerSeedHook'),
     visualization=dict(type='mmdet.DetVisualizationHook', draw=False))
 
-# 自定义Hook - 添加SyncBN监控
+# 自定义钩子
 custom_hooks = [
     dict(
         type='EMAHook',
@@ -219,25 +229,26 @@ custom_hooks = [
         switch_pipeline=train_pipeline_stage2)
 ]
 
+# 训练配置
 train_cfg = dict(
     max_epochs=max_epochs,
     val_interval=1,  # 每个epoch验证一次
     dynamic_intervals=[((max_epochs - close_mosaic_epochs),
                         _base_.val_interval_stage2)])
 
-# 优化器配置 - 多机训练调整
+# ========== 优化器配置 ==========
 optim_wrapper = dict(
     accumulative_counts=3,
     clip_grad=dict(max_norm=10.0, norm_type=2),
     optimizer=dict(
         _delete_=True,
         type='AdamW',
-        lr=base_lr,  # 多机训练略微降低学习率
+        lr=base_lr * 0.8,  # 多机训练略微降低学习率
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
     constructor='YOLOWv5OptimizerConstructor')
 
-# 评估配置
+# ========== 评估配置 ==========
 val_evaluator = dict(
     _delete_=True,
     type='mmdet.CocoMetric',
@@ -250,8 +261,11 @@ val_evaluator = dict(
 
 test_evaluator = val_evaluator
 
-# 多机运行时配置
+# ========== 运行时配置 ==========
+# 默认作用域
 default_scope = 'mmyolo'
+
+# 环境配置 - 多机优化
 env_cfg = dict(
     cudnn_benchmark=True,
     mp_cfg=dict(
@@ -265,8 +279,11 @@ env_cfg = dict(
 # 分布式训练优化
 find_unused_parameters = False
 
-# 工作目录和日志
+# ========== 输出配置 ==========
+# 工作目录
 work_dir = './work_dirs/yolo_world_l_precomputed_multi_node'
+
+# 日志配置
 log_level = 'INFO'
 log_processor = dict(
     type='LogProcessor',
@@ -283,5 +300,5 @@ visualizer = dict(
     vis_backends=[dict(type='LocalVisBackend')],
     name='visualizer')
 
-# 恢复训练配置
+# ========== 恢复训练配置 ==========
 resume = False
