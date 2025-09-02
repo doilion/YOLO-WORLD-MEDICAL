@@ -44,7 +44,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/text/24_classes_name.pth',
+            text_embed_path='embeddings/tbs/tbs_features_clip_fixed.pth',
             test_embed_path=None,
             default_class_index=0
         )),
@@ -137,7 +137,7 @@ coco_train_dataset = dict(
         ann_file='train.json',
         data_prefix=dict(img='images/train'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
+    class_text_path='/root/code/YOLO-World/data/tbs/all_24_fixed.json',
     pipeline=train_pipeline)
 
 # 训练数据加载器 - 多机优化
@@ -175,7 +175,7 @@ coco_val_dataset = dict(
         ann_file='test.json',
         data_prefix=dict(img='images/test'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
+    class_text_path='/root/code/YOLO-World/data/tbs/all_24_fixed.json',
     pipeline=test_pipeline)
 
 # 验证数据加载器

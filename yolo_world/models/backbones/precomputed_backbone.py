@@ -133,15 +133,39 @@ class PrecomputedLanguageBackbone(BaseModule):
                 if class_name in embed_dict:
                     features = embed_dict[class_name]
                 else:
-                    # 如果找不到对应的特征，使用默认特征或报错
-                    print(f"Warning: Class '{class_name}' not found in precomputed features")
-                    # 尝试使用默认类别的特征
-                    default_classes = list(embed_dict.keys())
-                    if len(default_classes) > self.default_class_index:
-                        features = embed_dict[default_classes[self.default_class_index]]
-                        print(f"Using features from class '{default_classes[self.default_class_index]}' as default")
-                    else:
-                        raise ValueError(f"Class '{class_name}' not found and no default available")
+                    # 尝试模糊匹配（处理可能的截断问题）
+                    found = False
+                    for key in embed_dict.keys():
+                        # 检查是否是子串匹配（处理截断）
+                        if class_name in key or key in class_name:
+                            features = embed_dict[key]
+                            found = True
+                            break
+                        # 检查类名部分是否匹配
+                        class_prefix = class_name.split(':')[0] if ':' in class_name else ''
+                        key_prefix = key.split(':')[0] if ':' in key else ''
+                        if class_prefix and class_prefix == key_prefix:
+                            features = embed_dict[key]
+                            found = True
+                            print(f"Warning: Using fuzzy match for '{class_prefix}' - input text may be truncated")
+                            break
+                    
+                    if not found:
+                        # 如果还是找不到，使用默认特征或报错
+                        display_name = class_name if len(class_name) <= 80 else class_name[:77] + '...'
+                        print(f"Warning: Class '{display_name}' not found in precomputed features")
+                        print(f"  Input length: {len(class_name)} chars")
+                        
+                        # 尝试使用默认类别的特征
+                        default_classes = list(embed_dict.keys())
+                        if len(default_classes) > self.default_class_index:
+                            features = embed_dict[default_classes[self.default_class_index]]
+                            default_display = default_classes[self.default_class_index]
+                            if len(default_display) > 80:
+                                default_display = default_display[:77] + '...'
+                            print(f"Using features from class '{default_display}' as default")
+                        else:
+                            raise ValueError(f"Class '{class_name}' not found and no default available")
                 
                 sample_features.append(features)
             
