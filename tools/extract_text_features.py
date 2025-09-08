@@ -89,9 +89,8 @@ class TextFeatureExtractor:
             tokenizer = Qwen2Tokenizer.from_pretrained(model_name)
             model = Qwen2Model.from_pretrained(
                 model_name,
-                torch_dtype=torch.float16,
-                device_map='auto'
-            ).eval()
+                torch_dtype=torch.float16
+            ).to(self.device).eval()
         except ImportError:
             print("Warning: Qwen2 not available, falling back to AutoModel")
             from transformers import AutoTokenizer, AutoModel
@@ -99,22 +98,27 @@ class TextFeatureExtractor:
             model = AutoModel.from_pretrained(
                 model_name,
                 trust_remote_code=True,
-                torch_dtype=torch.float16,
-                device_map='auto'
-            ).eval()
+                torch_dtype=torch.float16
+            ).to(self.device).eval()
 
         # 确保有pad_token
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
 
         def encode_texts(texts: List[str]) -> torch.Tensor:
+            # 确保tokenizer的输出在正确的设备上
             inputs = tokenizer(
                 texts, 
                 padding=True, 
                 truncation=True, 
                 max_length=512,
                 return_tensors='pt'
-            ).to(self.device)
+            )
+            
+            # 将所有输入张量移到模型所在的设备
+            model_device = next(model.parameters()).device
+            inputs = {k: v.to(model_device) if isinstance(v, torch.Tensor) else v 
+                     for k, v in inputs.items()}
             
             with torch.no_grad():
                 outputs = model(**inputs)
@@ -123,8 +127,10 @@ class TextFeatureExtractor:
                 attention_mask = inputs.get('attention_mask', None)
                 
                 if attention_mask is not None:
-                    # 计算masked mean
-                    mask_expanded = attention_mask.unsqueeze(-1).expand(hidden_states.size()).float()
+                    # 计算masked mean，确保数据类型匹配
+                    mask_expanded = attention_mask.unsqueeze(-1).expand(hidden_states.size())
+                    # 转换到与hidden_states相同的dtype
+                    mask_expanded = mask_expanded.to(hidden_states.dtype)
                     embeddings = torch.sum(hidden_states * mask_expanded, dim=1) / torch.clamp(mask_expanded.sum(dim=1), min=1e-9)
                 else:
                     embeddings = hidden_states.mean(dim=1)
@@ -185,13 +191,24 @@ class TextFeatureExtractor:
             return embeddings
         print(f"\n调整特征维度: {current_dim} -> {target_dim}")
         if current_dim > target_dim:
-            # 使用PCA降维
-            from sklearn.decomposition import PCA
-            pca = PCA(n_components=target_dim)
-            embeddings_np = embeddings.numpy()
-            embeddings_np = pca.fit_transform(embeddings_np)
-            embeddings = torch.from_numpy(embeddings_np).float()
-            print(f"PCA解释方差比: {sum(pca.explained_variance_ratio_):.3f}")
+            # 检查样本数是否足够用PCA
+            n_samples = embeddings.shape[0]
+            if n_samples >= target_dim:
+                # 使用PCA降维
+                from sklearn.decomposition import PCA
+                pca = PCA(n_components=target_dim)
+                embeddings_np = embeddings.numpy()
+                embeddings_np = pca.fit_transform(embeddings_np)
+                embeddings = torch.from_numpy(embeddings_np).float()
+                print(f"PCA解释方差比: {sum(pca.explained_variance_ratio_):.3f}")
+            else:
+                # 样本数不够，使用简单的线性映射
+                print(f"⚠️ 样本数({n_samples})不足，使用线性映射降维")
+                projection = torch.nn.Linear(current_dim, target_dim)
+                torch.nn.init.xavier_uniform_(projection.weight)
+                # 确保数据类型一致
+                with torch.no_grad():
+                    embeddings = projection(embeddings.float())
         else:
             print("⚠️ 当前正在使用未训练的线性 projection 升维特征，这可能影响语义精度。")
             projection = torch.nn.Linear(current_dim, target_dim)
@@ -202,13 +219,43 @@ class TextFeatureExtractor:
         return embeddings
 
 
+def extract_on_gpu_worker(gpu_id, texts_chunk, encoder_type, model_name, batch_size, temp_dir):
+    """在独立进程中提取特征 - 使用文件系统避免序列化问题"""
+    import os
+    try:
+        device = f'cuda:{gpu_id}'
+        # 设置CUDA设备
+        torch.cuda.set_device(gpu_id)
+        
+        extractor = TextFeatureExtractor(
+            encoder_type=encoder_type,
+            model_name=model_name,
+            device=device
+        )
+        embeddings = extractor.extract_features(texts_chunk, batch_size)
+        # 将张量移到CPU
+        embeddings_cpu = embeddings.cpu()
+        
+        # 保存到临时文件
+        temp_file = os.path.join(temp_dir, f'gpu_{gpu_id}_embeddings.pth')
+        torch.save(embeddings_cpu, temp_file)
+        
+    except Exception as e:
+        import traceback
+        error_msg = f"Error: {str(e)}\n{traceback.format_exc()}"
+        # 保存错误信息
+        error_file = os.path.join(temp_dir, f'gpu_{gpu_id}_error.txt')
+        with open(error_file, 'w') as f:
+            f.write(error_msg)
+
+
 def main():
     parser = argparse.ArgumentParser(description='统一的文本特征提取工具')
     parser.add_argument('--text-path', type=str, default='data/texts/24_classes_name.json', 
                         help='类别文本JSON文件路径')
     parser.add_argument('--output', type=str, default='embeddings/text/24_classes_name.pth', 
                         help='输出特征文件路径')
-    parser.add_argument('--encoder', type=str, default='clip',
+    parser.add_argument('--encoder', type=str, default='qwen',
                         choices=['clip', 'llama', 'qwen', 'bert', 'sentence-transformer'],
                         help='编码器类型')
     parser.add_argument('--model-name', type=str, default="openai/clip-vit-base-patch32", help='具体的模型名称或路径')
@@ -216,7 +263,7 @@ def main():
     parser.add_argument('--device', type=str, default='cuda:0', help='单GPU时的计算设备')
     parser.add_argument('--target-dim', type=int, default=512, help='目标特征维度（YOLO-World默认512）')
     parser.add_argument('--batch-size', type=int, default=32, help='批处理大小')
-    parser.add_argument('--multi-gpu', default=True, action='store_true', help='使用多GPU并行（会忽略--device参数）')
+    parser.add_argument('--multi-gpu', default=False, action='store_true', help='使用多GPU并行（会忽略--device参数）')
     parser.add_argument('--gpu-ids', type=str, default='0,1,2,3,4,5,6,7', help='多GPU时的GPU ID列表，逗号分隔')
     args = parser.parse_args()
 
@@ -269,29 +316,56 @@ def main():
                 end_idx = (i + 1) * texts_per_gpu
             text_chunks.append(all_texts[start_idx:end_idx])
         
-        # 多GPU并行处理
-        import concurrent.futures
-        import threading
+        # 多GPU并行处理 - 使用进程而非线程避免GIL和CUDA上下文问题
+        import torch.multiprocessing as mp
+        try:
+            mp.set_start_method('spawn')
+        except RuntimeError:
+            # 已经设置过了，忽略
+            pass
         
-        def extract_on_gpu(gpu_id, texts_chunk):
-            device = f'cuda:{gpu_id}'
-            extractor = TextFeatureExtractor(
-                encoder_type=args.encoder,
-                model_name=args.model_name,
-                device=device
+        
+        # 创建临时目录
+        import tempfile
+        temp_dir = tempfile.mkdtemp()
+        
+        # 创建进程
+        processes = []
+        
+        for i, (gpu_id, texts_chunk) in enumerate(zip(gpu_ids, text_chunks)):
+            print(f"  GPU{gpu_id}: 处理 {len(texts_chunk)} 个文本")
+            p = mp.Process(
+                target=extract_on_gpu_worker,
+                args=(gpu_id, texts_chunk, args.encoder, args.model_name, args.batch_size, temp_dir)
             )
-            return extractor.extract_features(texts_chunk, args.batch_size)
+            p.start()
+            processes.append(p)
         
+        # 等待所有进程完成
+        for p in processes:
+            p.join()
+        
+        # 收集结果
         embeddings_list = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(gpu_ids)) as executor:
-            futures = []
-            for i, (gpu_id, texts_chunk) in enumerate(zip(gpu_ids, text_chunks)):
-                future = executor.submit(extract_on_gpu, gpu_id, texts_chunk)
-                futures.append(future)
-                print(f"  GPU{gpu_id}: 处理 {len(texts_chunk)} 个文本")
+        for gpu_id in gpu_ids:
+            # 检查错误文件
+            error_file = os.path.join(temp_dir, f'gpu_{gpu_id}_error.txt')
+            if os.path.exists(error_file):
+                with open(error_file, 'r') as f:
+                    error_msg = f.read()
+                raise RuntimeError(f"GPU {gpu_id}: {error_msg}")
             
-            for future in concurrent.futures.as_completed(futures):
-                embeddings_list.append(future.result())
+            # 加载结果
+            temp_file = os.path.join(temp_dir, f'gpu_{gpu_id}_embeddings.pth')
+            if os.path.exists(temp_file):
+                embeddings = torch.load(temp_file)
+                embeddings_list.append(embeddings)
+            else:
+                raise RuntimeError(f"GPU {gpu_id}: No result file found")
+        
+        # 清理临时文件
+        import shutil
+        shutil.rmtree(temp_dir)
         
         # 合并结果
         embeddings = torch.cat(embeddings_list, dim=0)
