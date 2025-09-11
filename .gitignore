@@ -40,6 +40,10 @@ test/
 *.pt
 *.pth
 
+# Allow feature embeddings (特征文件例外)
+!embeddings/**/*.pth
+!embeddings/**/*.pt
+
 # Test/Result outputs
 *.jpg
 *.png
