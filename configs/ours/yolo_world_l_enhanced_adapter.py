@@ -1,3 +1,4 @@
+# ========== 基础配置 ==========
 """
 增强版医学Adapter配置
 使用医学术语专用Adapter和器官特异性Adapter
@@ -5,12 +6,15 @@
 
 _base_ = './yolo_world_l.py'
 
-# 导入增强的医学Adapter
+# ========== 导入配置 ==========
+
+# 导入增强的医学Adapter和评估模块
 custom_imports = dict(
     imports=['yolo_world', 'yolo_world.evaluation.custom_coco_metric'],
     allow_failed_imports=False
 )
 
+# ========== 模型配置 ==========
 # 使用增强版医学CLIP Adapter
 model = dict(
     type='YOLOWorldDetector',
@@ -81,6 +85,7 @@ model = dict(
     )
 )
 
+# ========== 优化器配置 ==========
 # 调整优化器配置以适应增强的Adapter
 optim_wrapper = dict(
     accumulative_counts=3,
@@ -104,10 +109,12 @@ optim_wrapper = dict(
     constructor='YOLOWv5OptimizerConstructor'
 )
 
+# ========== 训练参数 ==========
 # 增加训练轮数以充分训练Adapter
 max_epochs = 80
 close_mosaic_epochs = 20
 
+# ========== 训练策略配置 ==========
 # 更新训练配置
 train_cfg = dict(
     max_epochs=max_epochs,
@@ -138,7 +145,7 @@ default_hooks = dict(
     visualization=dict(type='mmdet.DetVisualizationHook')
 )
 
-# 更新自定义钩子
+# 自定义钩子配置
 custom_hooks = [
     dict(
         type='EMAHook',
@@ -155,8 +162,9 @@ custom_hooks = [
     )
 ]
 
+# ========== 运行时配置 ==========
 # 工作目录
 work_dir = './work_dirs/yolo_world_l_enhanced_adapter'
 
-# 运行时配置
+# 是否恢复训练
 resume = False

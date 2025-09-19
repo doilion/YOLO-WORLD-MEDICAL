@@ -1,3 +1,4 @@
+# ========== 基础配置 ==========
 """
 使用医学Focal Loss的配置文件
 针对医学数据的类别不平衡问题
@@ -5,12 +6,15 @@
 
 _base_ = './yolo_world_l_enhanced_adapter.py'
 
-# 导入医学损失函数
+# ========== 导入配置 ==========
+
+# 导入医学损失函数和评估模块
 custom_imports = dict(
     imports=['yolo_world', 'yolo_world.evaluation.custom_coco_metric'],
     allow_failed_imports=False
 )
 
+# ========== 模型配置 ==========
 # 使用医学Focal Loss
 model = dict(
     type='YOLOWorldDetector',
@@ -143,6 +147,7 @@ model = dict(
     )
 )
 
+# ========== 优化器配置 ==========
 # 调整优化器 - 为医学损失函数优化
 optim_wrapper = dict(
     accumulative_counts=3,
@@ -168,10 +173,12 @@ optim_wrapper = dict(
     constructor='YOLOWv5OptimizerConstructor'
 )
 
+# ========== 训练参数 ==========
 # 增加训练轮数 - Focal Loss通常需要更多训练
 max_epochs = 100
 close_mosaic_epochs = 25
 
+# ========== 训练策略配置 ==========
 # 更新训练配置
 train_cfg = dict(
     max_epochs=max_epochs,
@@ -206,7 +213,7 @@ default_hooks = dict(
     visualization=dict(type='mmdet.DetVisualizationHook')
 )
 
-# 更新自定义钩子
+# 自定义钩子配置
 custom_hooks = [
     dict(
         type='EMAHook',
@@ -229,12 +236,14 @@ custom_hooks = [
     )
 ]
 
+# ========== 运行时配置 ==========
 # 工作目录
 work_dir = './work_dirs/yolo_world_l_medical_focal_loss'
 
-# 运行时配置
+# 是否恢复训练
 resume = False
 
+# ========== 评估配置 ==========
 # 评估配置 - 针对医学数据调整
 val_evaluator = dict(
     _delete_=True,

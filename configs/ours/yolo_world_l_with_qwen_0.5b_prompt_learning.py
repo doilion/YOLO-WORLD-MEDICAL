@@ -357,6 +357,4 @@ log_level = 'INFO'
 work_dir = './work_dir/yolo_world_l_qwen_0.5b_prompt_learning'
 
 # ========== 恢复训练配置 ==========
-resume = False  # 设为True或具体路径可恢复训练
-# resume = 'auto'  # 自动查找最新检查点
-# resume = './work_dir/yolo_world_l_qwen_0.5b_prompt_learning/latest.pth'
+resume = False

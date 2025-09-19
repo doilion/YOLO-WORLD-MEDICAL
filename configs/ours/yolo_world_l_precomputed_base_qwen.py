@@ -1,15 +1,17 @@
 """
-零分配预计算特征配置
-使用ZeroAllocPrecomputedBackbone实现真正的内存降低
+使用Qwen2-0.5B预计算的基础类名特征
+适用于24种医学细胞类型的检测，使用简单类名
 """
+
+# ========== 基础配置 ==========
 _base_ = ('../../third_party/mmyolo/configs/yolov8/'
           'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
 
 custom_imports = dict(
-    imports=['yolo_world', 'yolo_world.models.backbones.zero_alloc_backbone'],
+    imports=['yolo_world', 'yolo_world.models.backbones.precomputed_backbone'],
     allow_failed_imports=False)
 
-# 模型参数
+# ========== 模型参数 ==========
 num_classes = 24
 num_training_classes = 24
 max_epochs = 100
@@ -18,15 +20,18 @@ save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 2e-4
+
+# ========== 训练参数 ==========
+base_lr = 1.5e-4  # 按比例调整: 2e-4 * (12/16) = 1.5e-4
 weight_decay = 0.05
+train_batch_size_per_gpu = 12  # 与base版本保持一致
+val_batch_size_per_gpu = 12
+persistent_workers = True
 
-# 可以使用更大的batch_size！
-train_batch_size_per_gpu = 12
+# ========== 预训练权重 ==========
 load_from = '/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
-persistent_workers = False
 
-# 模型配置 - 使用零分配backbone
+# ========== 模型配置 ==========
 model = dict(
     type='YOLOWorldDetector',
     mm_neck=True,
@@ -38,9 +43,10 @@ model = dict(
         type='MultiModalYOLOBackbone',
         image_model={{_base_.model.backbone}},
         text_model=dict(
-            type='ZeroAllocPrecomputedBackbone',
-            text_embed_path='embeddings/text/24_classes_name.pth',
-            test_embed_path=None
+            type='PrecomputedLanguageBackbone',
+            text_embed_path='embeddings/text/24_classes_qwen2_0.5b_features.pth',  # 使用Qwen2-0.5B基础类名特征
+            test_embed_path=None,
+            default_class_index=0
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
@@ -56,47 +62,26 @@ model = dict(
                                     num_classes=num_training_classes)),
     train_cfg=dict(assigner=dict(num_classes=num_training_classes)),
     test_cfg=dict(
-        # 置信度阈值 - 低于此分数的检测框将被过滤
         score_thr=0.001,
-        # NMS前保留的框数量
         nms_pre=30000,
-        # NMS的IoU阈值 - 重叠度高于此值的框将被抑制
         nms=dict(type='nms', iou_threshold=0.7),
-        # 每张图片的最大检测数量
         max_per_img=300,
-        # 多标签预测配置
         multi_label=True
     ))
 
-# 类别定义 meta_info['classes']
+# ========== 类别定义 ==========
 classes = [
-    "normal",
-    "ascus",
-    "asch",
-    "lsil",
-    "hsil_scc_omn",
-    "dysbacteriosis_herpes_act",
-    "ec",
-    "Serous effusion-Diseased cells",
-    "Serous effusion-Ovarian cancer",
-    "Thyroid gland-Suspicious for Malignancy",
-    "Thyroid gland-Malignant tumour",
-    "Urine-SHGUC",
-    "respiratory tract-Diseased cells",
-    "agc_adenocarcinoma_em",
-    "vaginalis",
-    "monilia",
-    "Serous effusion-Breast cancer",
-    "Serous effusion-adenocarcinoma",
-    "Thyroid gland-Papillary cancer",
-    "Urine-AUC",
-    "Urine-HGUC",
-    "respiratory tract-Small cell carcinoma",
-    "respiratory tract-Squamous cell cinoma",
-    "respiratory tract-adenocarcinoma"
+    "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
+    "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
+    "Serous effusion-Ovarian cancer", "Thyroid gland-Suspicious for Malignancy",
+    "Thyroid gland-Malignant tumour", "Urine-SHGUC", "respiratory tract-Diseased cells",
+    "agc_adenocarcinoma_em", "vaginalis", "monilia", "Serous effusion-Breast cancer",
+    "Serous effusion-adenocarcinoma", "Thyroid gland-Papillary cancer", "Urine-AUC",
+    "Urine-HGUC", "respiratory tract-Small cell carcinoma",
+    "respiratory tract-Squamous cell cinoma", "respiratory tract-adenocarcinoma"
 ]
 
-# 数据管道配置
+# ========== 数据管道配置 ==========
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -137,6 +122,7 @@ train_pipeline = [
 
 train_pipeline_stage2 = [*_base_.train_pipeline_stage2[:-1], *text_transform]
 
+# ========== 数据集配置 ==========
 coco_train_dataset = dict(
     _delete_=True,
     type='MultiModalDataset',
@@ -147,13 +133,14 @@ coco_train_dataset = dict(
         ann_file='train.json',
         data_prefix=dict(img='images/train'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
+    class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
     pipeline=train_pipeline)
 
 train_dataloader = dict(
     persistent_workers=persistent_workers,
     batch_size=train_batch_size_per_gpu,
-    num_workers=_base_.train_num_workers,
+    num_workers=4,
+    pin_memory=True,
     collate_fn=dict(type='yolow_collate'),
     dataset=coco_train_dataset)
 
@@ -176,26 +163,34 @@ coco_val_dataset = dict(
         ann_file='test.json',
         data_prefix=dict(img='images/test'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
+    class_text_path='/root/code/YOLO-World/data/texts/24_classes_name.json',
     pipeline=test_pipeline)
 
 val_dataloader = dict(
-    batch_size=12,  # 增大验证batch_size，从默认的1增加到32
-    num_workers=8,  # 增加数据加载线程
-    persistent_workers=True,
+    batch_size=val_batch_size_per_gpu,
+    num_workers=4,
+    persistent_workers=persistent_workers,
+    pin_memory=True,
     dataset=coco_val_dataset)
+
 test_dataloader = val_dataloader
 
-# 训练策略
+# ========== 训练策略配置 ==========
 default_hooks = dict(
+    timer=dict(type='IterTimerHook'),
+    logger=dict(type='LoggerHook', interval=50),
     param_scheduler=dict(
+        type='YOLOv5ParamSchedulerHook',
         scheduler_type='cosine',
         lr_factor=0.01,
         max_epochs=max_epochs),
     checkpoint=dict(
-        max_keep_ckpts=2,
+        type='CheckpointHook',
+        interval=save_epoch_intervals,
         save_best='auto',
-        interval=save_epoch_intervals))
+        max_keep_ckpts=3),
+    sampler_seed=dict(type='DistSamplerSeedHook'),
+    visualization=dict(type='mmdet.DetVisualizationHook', draw=False))
 
 custom_hooks = [
     dict(
@@ -217,9 +212,8 @@ train_cfg = dict(
     dynamic_intervals=[((max_epochs - close_mosaic_epochs),
                         _base_.val_interval_stage2)])
 
-# 优化器配置 - batch_size增大，减少梯度累积
+# ========== 优化器配置 ==========
 optim_wrapper = dict(
-    accumulative_counts=3,  # 不需要梯度累积了
     optimizer=dict(
         _delete_=True,
         type='AdamW',
@@ -228,22 +222,17 @@ optim_wrapper = dict(
         batch_size_per_gpu=train_batch_size_per_gpu),
     constructor='YOLOWv5OptimizerConstructor')
 
-# 评估配置
+# ========== 评估配置 ==========
 val_evaluator = dict(
     _delete_=True,
     type='mmdet.CocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
-    classwise=True,
     metric='bbox')
 
 test_evaluator = val_evaluator
 
-# 其他配置
-default_scope = 'mmyolo'
-env_cfg = dict(
-    cudnn_benchmark=True,
-    mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
-    dist_cfg=dict(backend='nccl'))
-
-work_dir = './work_dirs/yolo_world_l_zero_alloc'
+# ========== 其他配置 ==========
+find_unused_parameters = False
+work_dir = './work_dirs/yolo_world_l_precomputed_base_qwen'
+resume = False

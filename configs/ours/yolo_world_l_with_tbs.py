@@ -1,14 +1,18 @@
+# ========== 基础配置 ==========
 """
     在baseline版本上通过修改
 """
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
+
+# ========== 导入配置 ==========
 # 导入自定义的模块
 custom_imports = dict(
     imports=['yolo_world'],
     allow_failed_imports=False)
 
+# ========== 模型参数 ==========
 num_classes = 24
 num_training_classes = 24  # 与检测类别数保持一致
 max_epochs = 50
@@ -20,6 +24,8 @@ neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 base_lr = 5e-5  # 降低学习率提高训练稳定性
 weight_decay = 0.05
 train_batch_size_per_gpu = 3  # 微调以避免显存碎片化
+
+# ========== 预训练权重 ==========
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
 
@@ -32,6 +38,7 @@ visualizer = dict(
     ],
     name='visualizer')
 
+# ========== 类别定义 ==========
 # meta_info['classes']
 classes = [
     "normal",
@@ -60,6 +67,7 @@ classes = [
     "respiratory tract-adenocarcinoma"
 ]
 
+# ========== 模型配置 ==========
 model = dict(
     type='YOLOWorldDetector',
     mm_neck=True,
@@ -101,6 +109,7 @@ model = dict(
         multi_label=True
     ))
 
+# ========== 数据管道配置 ==========
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -146,6 +155,7 @@ train_pipeline_stage2 = [
     *text_transform
 ]
 
+# ========== 数据集配置 ==========
 # 数据集配置：定义了自定义数据集的配置
 coco_train_dataset = dict(_delete_=True,
                           type='MultiModalDataset',
@@ -193,6 +203,7 @@ coco_val_dataset = dict(_delete_=True,
 val_dataloader = dict(dataset=coco_val_dataset)
 test_dataloader = val_dataloader
 
+# ========== 训练策略配置 ==========
 default_hooks = dict(
     # 定时器Hook
     timer=dict(type='IterTimerHook'),
@@ -230,12 +241,14 @@ custom_hooks = [
         switch_pipeline=train_pipeline_stage2)
 ]
 
+# ========== 训练参数 ==========
 train_cfg = dict(
     max_epochs=max_epochs,
     val_interval=1,
     dynamic_intervals=[((max_epochs - close_mosaic_epochs),
                         _base_.val_interval_stage2)])
 
+# ========== 优化器配置 ==========
 optim_wrapper = dict(
     # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
     accumulative_counts=3,  # 有效batch_size = 3×8×3 = 72
@@ -253,6 +266,7 @@ optim_wrapper = dict(
         custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
+# ========== 评估配置 ==========
 # 训练的时候设置的一个评估器
 val_evaluator = dict(
     _delete_=True,
@@ -263,6 +277,8 @@ val_evaluator = dict(
     metric='bbox')
 
 test_evaluator = val_evaluator
+
+# ========== 运行时配置 ==========
 log_level = 'INFO'  # 日志级别
 log_processor = dict(
     type='LogProcessor',
@@ -276,5 +292,5 @@ env_cfg = dict(
     mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
-# 运行时配置
+# 是否恢复训练
 resume = False  # 如果需要resume，改为True或checkpoint路径

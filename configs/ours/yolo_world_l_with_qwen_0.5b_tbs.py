@@ -1,3 +1,4 @@
+# ========== 基础配置 ==========
 """
 使用Qwen2-0.5B文本编码器的YOLO-World配置
 
@@ -8,11 +9,13 @@ _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
 
+# ========== 导入配置 ==========
 # 导入自定义的模块
 custom_imports = dict(
     imports=['yolo_world'],
     allow_failed_imports=False)
 
+# ========== 模型参数 ==========
 # 这里修改成24类别 因为去掉了一个类别
 num_classes = 24
 num_training_classes = 24  # 与检测类别数保持一致
@@ -26,6 +29,7 @@ base_lr = 1e-4  # 根据total_batch_size调整: 5e-5 × (120/72)
 weight_decay = 0.05
 train_batch_size_per_gpu = 20
 
+# ========== 预训练权重 ==========
 # 预训练权重路径
 load_from='/home/25_liwenjie/code/YOLO-World-Medical/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
@@ -39,6 +43,7 @@ visualizer = dict(
     ],
     name='visualizer')
 
+# ========== 类别定义 ==========
 # 25类医疗细胞类别定义
 classes = [
     "normal",
@@ -67,7 +72,7 @@ classes = [
     "respiratory tract-adenocarcinoma"
 ]
 
-# 模型配置
+# ========== 模型配置 ==========
 model = dict(
     type='YOLOWorldDetector',
     mm_neck=True,
@@ -107,6 +112,7 @@ model = dict(
         multi_label=True
     ))
 
+# ========== 数据管道配置 ==========
 # 数据处理配置
 text_transform = [
     dict(type='RandomLoadText',
@@ -153,7 +159,7 @@ train_pipeline_stage2 = [
     *text_transform
 ]
 
-# 数据集配置
+# ========== 数据集配置 ==========
 coco_train_dataset = dict(_delete_=True,
                           type='MultiModalDataset',
                           dataset=dict(
@@ -203,6 +209,7 @@ val_dataloader = dict(
     
 test_dataloader = val_dataloader
 
+# ========== 训练策略配置 ==========
 # 训练钩子配置
 default_hooks = dict(
     timer=dict(type='IterTimerHook'),
@@ -237,12 +244,14 @@ custom_hooks = [
         switch_pipeline=train_pipeline_stage2)
 ]
 
+# ========== 训练参数 ==========
 train_cfg = dict(
     max_epochs=max_epochs,
     val_interval=1,
     dynamic_intervals=[((max_epochs - close_mosaic_epochs),
                         _base_.val_interval_stage2)])
 
+# ========== 优化器配置 ==========
 # 优化器配置 - 针对Qwen优化
 optim_wrapper = dict(
     accumulative_counts=3,  # Qwen-0.5B显存需求较小，减少梯度累积
@@ -255,6 +264,7 @@ optim_wrapper = dict(
         batch_size_per_gpu=train_batch_size_per_gpu),
     constructor='YOLOWv5OptimizerConstructor')
 
+# ========== 评估配置 ==========
 # 评估器配置
 val_evaluator = dict(
     _delete_=True,
@@ -265,6 +275,7 @@ val_evaluator = dict(
 
 test_evaluator = val_evaluator
 
+# ========== 运行时配置 ==========
 # 工作目录和环境配置
 work_dir = './work_dirs/yolo_world_l_qwen_0.5b'
 log_level = 'INFO'
@@ -279,4 +290,5 @@ env_cfg = dict(
     mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
+# 是否恢复训练
 resume = False
