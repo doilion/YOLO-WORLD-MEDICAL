@@ -44,7 +44,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/text/24_classes_name.pth',
+            text_embed_path='embeddings/new/24_classes_base.pth', # embeddings/new/24_classes_name.pth % 原来是使用的这个对应的
             test_embed_path=None,
             default_class_index=0
         )),

@@ -10,7 +10,20 @@ project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+"""
+    这一块的代码逻辑不能再进行改变了 对于提取文件特征的一个逻辑
+        - 修改之后存在特征空间对应不上的问题
+        - 导致存在很大的歧义 进行test的时候特征对应不上
+    
+    目前对于特征的一个提取的是 
+        - data/text/24_classes_name.json  ----> embeddings/new/24_classes_base.pth
+        - ata/tbs/all_24.json  ----> embeddings/new/24_classes_tbs.pth
+    暂时这样 没什么别的东西 后续会增加对于每一个类别的
+        -
+        -
 
+    
+"""
 class TextFeatureExtractor:
     """统一的文本特征提取器"""
 
