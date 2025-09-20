@@ -255,7 +255,7 @@ def main():
                         help='类别文本JSON文件路径')
     parser.add_argument('--output', type=str, default='embeddings/text/24_classes_name.pth', 
                         help='输出特征文件路径')
-    parser.add_argument('--encoder', type=str, default='qwen',
+    parser.add_argument('--encoder', type=str, default='clip',
                         choices=['clip', 'llama', 'qwen', 'bert', 'sentence-transformer'],
                         help='编码器类型')
     parser.add_argument('--model-name', type=str, default="openai/clip-vit-base-patch32", help='具体的模型名称或路径')

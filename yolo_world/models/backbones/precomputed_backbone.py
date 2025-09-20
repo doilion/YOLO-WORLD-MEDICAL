@@ -93,10 +93,9 @@ class PrecomputedLanguageBackbone(BaseModule):
     
     def _forward_test(self, text: List[List[str]]) -> Tensor:
         """测试时的前向传播"""
-        # 使用缓存避免重复计算
-        if not hasattr(self, "_test_cache"):
-            self._test_cache = self._extract_features(text, self.test_embed)
-        return self._test_cache
+        # 不使用缓存，避免batch_size不一致的问题
+        # 预计算特征的查找已经很快，不需要额外缓存
+        return self._extract_features(text, self.test_embed)
     
     def _extract_features(self, text: List[List[str]], embed_dict: dict) -> Tensor:
         """从预计算特征中提取对应的文本特征
@@ -191,7 +190,4 @@ class PrecomputedLanguageBackbone(BaseModule):
         但保留这个方法以兼容框架要求。
         """
         super().train(mode)
-        # 清除测试缓存
-        if hasattr(self, "_test_cache"):
-            delattr(self, "_test_cache")
         return self

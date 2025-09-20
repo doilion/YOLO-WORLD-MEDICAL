@@ -1,6 +1,11 @@
 [
-    ["Urine-AUC"],
-    ["Urine-HGUC"],
-    ["Urine-NILM"],
-    ["Urine-SHGUC"]
+  [
+    "Urine-AUC"
+  ],
+  [
+    "Urine-HGUC"
+  ],
+  [
+    "Urine-SHGUC"
+  ]
 ]

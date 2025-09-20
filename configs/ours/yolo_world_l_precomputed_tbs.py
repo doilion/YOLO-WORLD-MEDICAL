@@ -44,7 +44,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/tbs/tbs_features_clip_fixed.pth',
+            text_embed_path='embeddings/tbs/all_features_clip.pth',
             test_embed_path=None,
             default_class_index=0
         )),
@@ -249,15 +249,25 @@ optim_wrapper = dict(
     constructor='YOLOWv5OptimizerConstructor')
 
 # ========== 评估配置 ==========
+# val_evaluator = dict(
+#     _delete_=True,
+#     type='mmdet.CocoMetric',
+#     proposal_nums=(100, 1, 10),
+#     ann_file='/root/datasets/all_5/test.json',
+#     metric='bbox',
+#     classwise=False,  # 关闭classwise减少通信
+#     format_only=False,
+#     backend_args=None)
+
 val_evaluator = dict(
     _delete_=True,
-    type='mmdet.CocoMetric',
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
-    metric='bbox',
-    classwise=False,  # 关闭classwise减少通信
-    format_only=False,
-    backend_args=None)
+    exclude_class_id='normal',  # 排除 normal 类别
+    replace_with_second_best=False,  # 不替换为次优类别
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 

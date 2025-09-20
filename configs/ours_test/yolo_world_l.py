@@ -1,6 +1,8 @@
 """
 训练文本编码器
 可以针对不同的数据集进行一个不同的测试
+    算是一种通用的了 评估的一个文件了
+        针对所有的 直接使用CLIP 模型的一个测试
 """
 import os
 
@@ -43,7 +45,7 @@ classes_dict = {
     "respiratory": [
         "respiratory tract-Diseased cells", "respiratory tract-Negative samples",
         "respiratory tract-Small cell carcinoma", "respiratory tract-Squamous cell cinoma",
-        "respiratory tract-Suspicious for Malignancy", "respiratory tract-adenocarcinoma"
+        "respiratory tract-adenocarcinoma"
     ],
     "tct": [
         "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
@@ -52,7 +54,7 @@ classes_dict = {
     ]
 }
 
-name = 'respiratory'
+name = 'urine'
 text_path = os.path.join('/root/code/YOLO-World/data/texts', name + '.json')
 classes = classes_dict[name]  # 这里可以选择对应的我们应该选择什么类别来进行一个实验或者测试
 num_classes = len(classes)
@@ -72,11 +74,14 @@ persistent_workers = True
 
 
 # 数据集路径配置
-data_root = '/root/datasets/respiratory'
+data_root = '/root/datasets/urine'
 train_ann_file = 'train.json'
 test_ann_file = 'test.json'
 train_img_prefix = 'images/train'
 test_img_prefix = 'images/test'
+# train_img_prefix = '../'
+# test_img_prefix = '../'
+
 
 # 可视化配置
 visualizer = dict(
@@ -239,7 +244,17 @@ coco_val_dataset = dict(
     pipeline=test_pipeline
 )
 
-val_dataloader = dict(dataset=coco_val_dataset)
+# val_dataloader = dict(dataset=coco_val_dataset)
+val_dataloader = dict(
+    batch_size=12, # val_batch_size_per_gpu
+    num_workers=4,  # 验证时也减少worker
+    persistent_workers=True,
+    pin_memory=True,
+    dataset=coco_val_dataset,
+    sampler=dict(
+        type='DefaultSampler',
+        shuffle=False))
+
 test_dataloader = val_dataloader
 
 default_hooks = dict(
@@ -323,12 +338,13 @@ optim_wrapper = dict(
 #     metric='bbox'
 # )
 
-# # 训练的时候设置的一个评估器  改写为去除对应的不行的
+# 训练的时候设置的一个评估器  改写为去除对应的不行的
 # val_evaluator = dict(
 #     _delete_=True,
 #     type='mmdet.CocoMetric',
 #     proposal_nums=(100, 1, 10),
 #     ann_file=os.path.join(data_root, test_ann_file),
+#     classwise=True,
 #     metric='bbox'
 # )
 
@@ -338,7 +354,7 @@ val_evaluator = dict(
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file=os.path.join(data_root, test_ann_file),
-    exclude_class_id='respiratory tract-Negative samples',  # 排除 normal 类别
+    exclude_class_id='Urine-NILM',  # 排除 normal 类别
     replace_with_second_best=False,  # 不替换为次优类别
     metric='bbox'
 )

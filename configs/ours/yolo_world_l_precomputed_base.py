@@ -25,7 +25,7 @@ neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 base_lr = 5e-5
 weight_decay = 0.05
 train_batch_size_per_gpu = 12  # 每GPU 12张，8卡总共96张
-val_batch_size_per_gpu = 12   # 验证时保持和训练一致
+val_batch_size_per_gpu = 1   # 验证时保持和训练一致
 persistent_workers = True
 
 # ========== 预训练权重 ==========
@@ -255,7 +255,7 @@ val_evaluator = dict(
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
     metric='bbox',
-    classwise=False,  # 关闭classwise减少通信
+    classwise=True,  # 关闭classwise减少通信
     format_only=False,
     backend_args=None)
 
