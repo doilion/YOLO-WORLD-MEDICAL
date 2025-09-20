@@ -3,10 +3,16 @@ from .dynamic_loss import CoVMSELoss
 from .medical_losses import (
     MedicalFocalLoss, MedicalHierarchicalLoss, MedicalBalancedSampler
 )
+from .long_tail_losses import (
+    ClassBalancedFocalLoss, EqualizationLoss, MedicalLongTailLoss
+)
 
 __all__ = [
     'CoVMSELoss',
     'MedicalFocalLoss', 
     'MedicalHierarchicalLoss', 
-    'MedicalBalancedSampler'
+    'MedicalBalancedSampler',
+    'ClassBalancedFocalLoss',
+    'EqualizationLoss',
+    'MedicalLongTailLoss'
 ]
