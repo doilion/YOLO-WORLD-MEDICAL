@@ -1,6 +1,22 @@
 """
-使用预计算特征的YOLO-World配置 - 多机训练优化版
-专门针对多节点分布式训练优化，解决SyncBN稳定性问题
+使用预计算特征(base版本)的YOLO-World配置 - 统一测试版
+
+支持多数据集自动切换测试，使用基础文本描述的预计算特征。
+
+使用方法 - 只需修改第39行的name变量：
+- name = 'tct'         # TCT宫颈细胞数据集
+- name = 'urine'       # 尿液细胞数据集  
+- name = 'thyroid'     # 甲状腺细胞数据集
+- name = 'serousy'     # 浆膜腔积液数据集
+- name = 'respiratory' # 呼吸道细胞数据集
+
+配置会自动切换：
+- 数据集根路径 (data_root)
+- 类别定义 (classes)
+- 文本特征文件 (text_embed_path)
+- 文本定义文件 (class_text_path)
+- 标注文件 (test.json/val.json)
+- 工作目录名 (work_dir)
 """
 
 # ========== 基础配置 ==========
@@ -11,10 +27,99 @@ custom_imports = dict(
     imports=['yolo_world', 'yolo_world.models.backbones.precomputed_backbone'],
     allow_failed_imports=False)
 
+# ========== 类别定义字典 - 支持可切换的类别集合 ==========
+classes_dict = {
+    "tct": [
+        "normal",
+        "ascus",
+        "asch",
+        "lsil",
+        "hsil_scc_omn",
+        "agc_adenocarcinoma_em",
+        "vaginalis",
+        "monilia",
+        "dysbacteriosis_herpes_act",
+        "ec"
+    ],
+    "urine": [
+        "Urine-AUC",
+        "Urine-HGUC",
+        "Urine-NILM",
+        "Urine-SHGUC"
+    ],
+    "thyroid": [
+        "Thyroid gland-Malignant tumour",
+        "Thyroid gland-Negative samples",
+        "Thyroid gland-Papillary cancer",
+        "Thyroid gland-Suspicious for Malignancy"
+    ],
+    "serousy": [
+        "Serous effusion-Breast cancer",
+        "Serous effusion-Diseased cells",
+        "Serous effusion-Negative samples",
+        "Serous effusion-Ovarian cancer",
+        "Serous effusion-adenocarcinoma"
+    ],
+    "respiratory": [
+        "respiratory tract-Diseased cells",
+        "respiratory tract-Negative samples",
+        "respiratory tract-Small cell carcinoma",
+        "respiratory tract-Squamous cell cinoma",
+        "respiratory tract-Suspicious for Malignancy",
+        "respiratory tract-adenocarcinoma"
+    ]
+}
+
+# ========== 数据集选择 - 只需修改这里切换不同的评估集合 ==========
+name = 'urine'  # 可选: 'tct', 'urine', 'thyroid', 'serousy', 'respiratory'
+classes = classes_dict[name]
+
+# ========== 数据集路径配置字典 ==========
+data_root_dict = {
+    "tct": "/root/datasets/tct",
+    "urine": "/root/datasets/urine",
+    "thyroid": "/root/datasets/thyroid",
+    "serousy": "/root/datasets/serousy",
+    "respiratory": "/root/datasets/respiratory"
+}
+
+# 预计算特征文件路径配置
+text_embed_path_dict = {
+    "tct": "embeddings/test/tct_clip_base.pth",
+    "urine": "embeddings/test/urine_clip_base.pth",
+    "thyroid": "embeddings/test/thyroid_clip_base.pth",
+    "serousy": "embeddings/test/serousy_clip_base.pth",
+    "respiratory": "embeddings/test/respiratory_clip_base.pth"
+}
+
+# 文本定义文件路径配置
+class_text_path_dict = {
+    "tct": "data/texts/tct.json",
+    "urine": "data/texts/urine.json",
+    "thyroid": "data/texts/thyroid.json",
+    "serousy": "data/texts/serousy.json",
+    "respiratory": "data/texts/respiratory.json"
+}
+
+# 排除类别配置字典
+exclude_class_dict = {
+    "tct": "normal",
+    "urine": "Urine-NILM",
+    "thyroid": "Thyroid gland-Negative samples",
+    "serousy": "Serous effusion-Negative samples",
+    "respiratory": "respiratory tract-Negative samples"
+}
+
+# 自动获取对应路径
+data_root = data_root_dict[name]
+text_embed_path = text_embed_path_dict[name]
+class_text_path = class_text_path_dict[name]
+exclude_class_id = exclude_class_dict[name]
+
 # ========== 模型参数 ==========
-num_classes = 3  # 保持与训练时一致
-num_training_classes = 3  # 保持与训练时一致
-num_test_classes = num_training_classes  # 实际测试的类别数
+num_classes = len(classes)
+num_training_classes = 24  # 训练时使用24类
+num_test_classes = num_classes
 
 max_epochs = 100
 close_mosaic_epochs = 10
@@ -46,7 +151,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/test/urine_clip_base.pth',  # 使用完整的24类别特征
+            text_embed_path=text_embed_path,  # 使用动态特征路径
             test_embed_path=None,
             default_class_index=0
         )),
@@ -71,89 +176,6 @@ model = dict(
         max_per_img=300,
         multi_label=True
     ))
-
-# ========== 类别定义 ==========
-
-## ALL_DATASET
-# classes = [
-#     "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
-#     "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
-#     "Serous effusion-Ovarian cancer", "Thyroid gland-Suspicious for Malignancy",
-#     "Thyroid gland-Malignant tumour", "Urine-SHGUC", "respiratory tract-Diseased cells",
-#     "agc_adenocarcinoma_em", "vaginalis", "monilia", "Serous effusion-Breast cancer",
-#     "Serous effusion-adenocarcinoma", "Thyroid gland-Papillary cancer", "Urine-AUC",
-#     "Urine-HGUC", "respiratory tract-Small cell carcinoma",
-#     "respiratory tract-Squamous cell cinoma", "respiratory tract-adenocarcinoma"
-# ]
-
-# ========== 分类类别定义 ==========
-# 根据data/texts/目录下的文件定义各类别组合
-
-# Urine 尿液类型 (4个) - 基于urine.json
-urine_classes = [
-    "Urine-AUC",
-    "Urine-HGUC", 
-    "Urine-NILM",
-    "Urine-SHGUC"
-]
-
-# TCT 宫颈细胞类型 (10个) - 基于tct.json
-tct_classes = [
-    "normal",
-    "ascus",
-    "asch",
-    "lsil",
-    "hsil_scc_omn",
-    "agc_adenocarcinoma_em",
-    "vaginalis",
-    "monilia",
-    "dysbacteriosis_herpes_act",
-    "ec"
-]
-
-# Thyroid 甲状腺类型 (4个) - 基于thyroid.json
-thyroid_classes = [
-    "Thyroid gland-Malignant tumour",
-    "Thyroid gland-Negative samples",
-    "Thyroid gland-Papillary cancer",
-    "Thyroid gland-Suspicious for Malignancy"
-]
-
-# Respiratory tract 呼吸道类型 (6个) - 基于respiratory.json
-respiratory_classes = [
-    "respiratory tract-Diseased cells",
-    "respiratory tract-Negative samples",
-    "respiratory tract-Small cell carcinoma",
-    "respiratory tract-Squamous cell cinoma",
-    "respiratory tract-adenocarcinoma"
-]
-
-# Serous effusion 浆膜腔积液类型 (5个) - 基于serousy.json
-serous_classes = [
-    "Serous effusion-Breast cancer",
-    "Serous effusion-Diseased cells",
-    "Serous effusion-Negative samples",
-    "Serous effusion-Ovarian cancer",
-    "Serous effusion-adenocarcinoma"
-]
-
-# 当前使用的类别 - 修改这里来切换数据集类型
-test_classes = urine_classes  # 测试时使用的类别
-
-classes = test_classes
-
-# classes = [  # 保持训练时的24个类别顺序
-#     "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
-#     "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
-#     "Serous effusion-Ovarian cancer", "Thyroid gland-Suspicious for Malignancy",
-#     "Thyroid gland-Malignant tumour", "Urine-SHGUC", "respiratory tract-Diseased cells",
-#     "agc_adenocarcinoma_em", "vaginalis", "monilia", "Serous effusion-Breast cancer",
-#     "Serous effusion-adenocarcinoma", "Thyroid gland-Papillary cancer", "Urine-AUC",
-#     "Urine-HGUC", "respiratory tract-Small cell carcinoma",
-#     "respiratory tract-Squamous cell cinoma", "respiratory tract-adenocarcinoma"
-# ]
-
-# test_classes = classes  # 测试时使用的类别
 
 # ========== 数据管道配置 ==========
 # 文本转换
@@ -206,12 +228,12 @@ coco_train_dataset = dict(
     type='MultiModalDataset',
     dataset=dict(
         type='YOLOv5CocoDataset',
-        metainfo=dict(classes=test_classes),  # 使用测试类别
-        data_root='/root/datasets/urine',
+        metainfo=dict(classes=classes),  # 使用动态类别
+        data_root=data_root,
         ann_file='train.json',
         data_prefix=dict(img='images/train'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='data/texts/urine.json',  # 使用完整的24类别文本
+    class_text_path=class_text_path,  # 使用动态文本路径
     pipeline=train_pipeline)
 
 # 训练数据加载器 - 多机优化
@@ -244,12 +266,12 @@ coco_val_dataset = dict(
     type='MultiModalDataset',
     dataset=dict(
         type='YOLOv5CocoDataset',
-        metainfo=dict(classes=test_classes),
-        data_root='/root/datasets/urine',
-        ann_file='test.json',
+        metainfo=dict(classes=classes),
+        data_root=data_root,
+        ann_file='val.json' if name == 'urine' else 'test.json',
         data_prefix=dict(img='images/test'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='data/texts/urine.json',
+    class_text_path=class_text_path,
     pipeline=test_pipeline)
 
 # 验证数据加载器
@@ -280,7 +302,7 @@ default_hooks = dict(
         max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=5,
-        save_best='auto',
+        save_best='auto',  # 需要进行替换 'auto' 
         interval=save_epoch_intervals,
         save_optimizer=True,
         save_param_scheduler=False,  # 关闭param_scheduler保存，避免警告
@@ -325,24 +347,13 @@ optim_wrapper = dict(
 # ========== 评估配置 ==========
 val_evaluator = dict(
     _delete_=True,
-    type='mmdet.CocoMetric',
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
-    ann_file='/root/datasets/urine/test.json',
-    metric='bbox',
-    classwise=True,  # 关闭classwise减少通信
-    format_only=False,
-    backend_args=None)
-
-# val_evaluator = dict(
-#     _delete_=True,
-#     type='yolo_world.evaluation.ExcludeClassCocoMetric',
-#     proposal_nums=(100, 1, 10),
-#     ann_file='/root/datasets/urine/test.json',
-#     exclude_class_id='normal',  # 排除 normal 类别
-#     replace_with_second_best=False,  # 不替换为次优类别
-#     metric='bbox'
-# )
-
+    ann_file=f'{data_root}/{"val.json" if name == "urine" else "test.json"}',
+    exclude_class_id=exclude_class_id,  # 排除对应数据集的阴性样本
+    replace_with_second_best=False,  # 不替换为次优类别
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 
@@ -366,7 +377,7 @@ find_unused_parameters = False
 
 # ========== 输出配置 ==========
 # 工作目录
-work_dir = './work_dirs/yolo_world_l_precomputed_multi_node'
+work_dir = f'./work_dirs/yolo_world_l_precomputed_base_{name}'
 
 # 日志配置
 log_level = 'INFO'
