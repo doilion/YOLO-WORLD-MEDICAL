@@ -46,7 +46,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/text/urine_features_clip.pth',  # 使用完整的24类别特征
+            text_embed_path='embeddings/test/urine_clip_base.pth',  # 使用完整的24类别特征
             test_embed_path=None,
             default_class_index=0
         )),
@@ -93,7 +93,7 @@ model = dict(
 urine_classes = [
     "Urine-AUC",
     "Urine-HGUC", 
-    # "Urine-NILM",
+    "Urine-NILM",
     "Urine-SHGUC"
 ]
 
@@ -140,20 +140,20 @@ serous_classes = [
 # 当前使用的类别 - 修改这里来切换数据集类型
 test_classes = urine_classes  # 测试时使用的类别
 
-# classes = test_classes
+classes = test_classes
 
-classes = [  # 保持训练时的24个类别顺序
-    "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
-    "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
-    "Serous effusion-Ovarian cancer", "Thyroid gland-Suspicious for Malignancy",
-    "Thyroid gland-Malignant tumour", "Urine-SHGUC", "respiratory tract-Diseased cells",
-    "agc_adenocarcinoma_em", "vaginalis", "monilia", "Serous effusion-Breast cancer",
-    "Serous effusion-adenocarcinoma", "Thyroid gland-Papillary cancer", "Urine-AUC",
-    "Urine-HGUC", "respiratory tract-Small cell carcinoma",
-    "respiratory tract-Squamous cell cinoma", "respiratory tract-adenocarcinoma"
-]
+# classes = [  # 保持训练时的24个类别顺序
+#     "normal", "ascus", "asch", "lsil", "hsil_scc_omn",
+#     "dysbacteriosis_herpes_act", "ec", "Serous effusion-Diseased cells",
+#     "Serous effusion-Ovarian cancer", "Thyroid gland-Suspicious for Malignancy",
+#     "Thyroid gland-Malignant tumour", "Urine-SHGUC", "respiratory tract-Diseased cells",
+#     "agc_adenocarcinoma_em", "vaginalis", "monilia", "Serous effusion-Breast cancer",
+#     "Serous effusion-adenocarcinoma", "Thyroid gland-Papillary cancer", "Urine-AUC",
+#     "Urine-HGUC", "respiratory tract-Small cell carcinoma",
+#     "respiratory tract-Squamous cell cinoma", "respiratory tract-adenocarcinoma"
+# ]
 
-test_classes = classes  # 测试时使用的类别
+# test_classes = classes  # 测试时使用的类别
 
 # ========== 数据管道配置 ==========
 # 文本转换
@@ -211,7 +211,7 @@ coco_train_dataset = dict(
         ann_file='train.json',
         data_prefix=dict(img='images/train'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/root/code/YOLO-World/data/texts/urine.json',  # 使用完整的24类别文本
+    class_text_path='data/texts/urine.json',  # 使用完整的24类别文本
     pipeline=train_pipeline)
 
 # 训练数据加载器 - 多机优化
@@ -249,7 +249,7 @@ coco_val_dataset = dict(
         ann_file='test.json',
         data_prefix=dict(img='images/test'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/root/code/YOLO-World/data/texts/urine.json',
+    class_text_path='data/texts/urine.json',
     pipeline=test_pipeline)
 
 # 验证数据加载器

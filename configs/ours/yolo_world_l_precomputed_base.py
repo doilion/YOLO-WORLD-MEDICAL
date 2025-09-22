@@ -25,7 +25,7 @@ neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 base_lr = 5e-5
 weight_decay = 0.05
 train_batch_size_per_gpu = 12  # 每GPU 12张，8卡总共96张
-val_batch_size_per_gpu = 1   # 验证时保持和训练一致
+val_batch_size_per_gpu = 12   # 验证时保持和训练一致
 persistent_workers = True
 
 # ========== 预训练权重 ==========
@@ -44,7 +44,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/new/24_classes_base.pth', # embeddings/new/24_classes_name.pth % 原来是使用的这个对应的
+            text_embed_path='embeddings/test/24_classes_base.pth', # embeddings/new/24_classes_name.pth % 原来是使用的这个对应的
             test_embed_path=None,
             default_class_index=0
         )),
@@ -206,7 +206,7 @@ default_hooks = dict(
         max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=5,
-        save_best='auto',
+        save_best='coco/bbox_mAP',  # 需要进行替换 'auto' 
         interval=save_epoch_intervals,
         save_optimizer=True,
         save_param_scheduler=False,  # 关闭param_scheduler保存，避免警告
