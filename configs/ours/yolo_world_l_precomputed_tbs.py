@@ -44,7 +44,7 @@ model = dict(
         image_model={{_base_.model.backbone}},
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            text_embed_path='embeddings/tbs/all_features_clip.pth',
+            text_embed_path='embeddings/test/24_classes_tbs.pth', # embeddings/tbs/all_features_clip.pth 原本是这个
             test_embed_path=None,
             default_class_index=0
         )),
@@ -137,7 +137,7 @@ coco_train_dataset = dict(
         ann_file='train.json',
         data_prefix=dict(img='images/train'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/root/code/YOLO-World/data/tbs/all_24_fixed.json',
+    class_text_path='/root/code/YOLO-World/data/tbs/all_24.json', # 原本是这个 /root/code/YOLO-World/data/tbs/all_24_fixed.json
     pipeline=train_pipeline)
 
 # 训练数据加载器 - 多机优化
@@ -175,7 +175,7 @@ coco_val_dataset = dict(
         ann_file='test.json',
         data_prefix=dict(img='images/test'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='/root/code/YOLO-World/data/tbs/all_24_fixed.json',
+    class_text_path='/root/code/YOLO-World/data/tbs/all_24.json',
     pipeline=test_pipeline)
 
 # 验证数据加载器
@@ -206,7 +206,7 @@ default_hooks = dict(
         max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=5,
-        save_best='auto',
+        save_best='coco/bbox_mAP',  # 这里是存在问题的 "auto"
         interval=save_epoch_intervals,
         save_optimizer=True,
         save_param_scheduler=False,  # 关闭param_scheduler保存，避免警告
@@ -249,15 +249,15 @@ optim_wrapper = dict(
     constructor='YOLOWv5OptimizerConstructor')
 
 # ========== 评估配置 ==========
-val_evaluator = dict(
-    _delete_=True,
-    type='mmdet.CocoMetric',
-    proposal_nums=(100, 1, 10),
-    ann_file='/root/datasets/all_5/test.json',
-    metric='bbox',
-    classwise=False,  # 关闭classwise减少通信
-    format_only=False,
-    backend_args=None)
+# val_evaluator = dict(
+#    _delete_=True,
+#     type='mmdet.CocoMetric',
+#     proposal_nums=(100, 1, 10),
+#     ann_file='/root/datasets/all_5/test.json',
+#     metric='bbox',
+#     classwise=False,  # 关闭classwise减少通信
+#     format_only=False,
+#     backend_args=None)
 
 # val_evaluator = dict(
 #     _delete_=True,
@@ -268,6 +268,17 @@ val_evaluator = dict(
 #     replace_with_second_best=False,  # 不替换为次优类别
 #     metric='bbox'
 # )
+
+val_evaluator = dict(
+    _delete_=True,
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
+    proposal_nums=(100, 1, 10),
+    ann_file='/root/datasets/all_5/test.json',
+    exclude_class_id='normal',  # 排除对应数据集的阴性样本
+    replace_with_second_best=False,  # 不替换为次优类别
+    classwise=True,
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 
