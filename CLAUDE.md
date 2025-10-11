@@ -126,20 +126,30 @@ python tools/extract_text_features.py \
 1. **YOLOWorldDetector** (`yolo_world/models/detectors/yolo_world.py`):
    - 扩展YOLODetector的主检测器类
    - 处理图像和文本特征的多模态融合
-   - 支持训练和测试的不同类别数量
+   - 支持训练和测试的不同类别数量（训练25类，测试可变）
+   - 动态调整bbox_head的类别数，支持灵活的训练策略
 
 2. **多模态骨干网络** (`yolo_world/models/backbones/mm_backbone.py`):
-   - 结合图像骨干网络与文本编码器（支持CLIP、LLaMA、Qwen、BERT）
-   - 支持LoRA适配器进行高效微调
-   - 处理两种模态的特征提取和融合
+   - 结合图像骨干网络与文本编码器（支持CLIP、LLaMA、Qwen2、BERT、GPT2）
+   - HuggingVisionBackbone: 集成HuggingFace预训练视觉模型
+   - 支持LoRA适配器进行高效微调，显著减少参数量
+   - 处理两种模态的特征提取和融合，包括预计算特征支持
 
 3. **YOLO-World检测头** (`yolo_world/models/dense_heads/yolo_world_head.py`):
    - 带有文本引导分类的检测头
    - 通过文本嵌入支持开放词汇检测
+   - 集成医学细胞特定的损失函数
+   - 支持动态类别数调整
 
 4. **视觉-语言融合颈部** (`yolo_world/models/necks/yolo_world_pafpn.py`):
    - 在多个尺度上融合图像和文本特征
    - 实现跨模态交互的注意力机制
+   - 可选的多模态融合（通过mm_neck参数控制）
+
+5. **预计算特征支持** (`yolo_world/models/backbones/precomputed_backbone.py`):
+   - 完全静态的文本特征加载，无需动态计算
+   - 显著降低显存占用和训练时间
+   - 支持多种编码器的预计算特征
 
 ### 关键特性
 
@@ -330,3 +340,31 @@ pip install -r requirements/basic_requirements.txt
 - **KeyError**: 检查类别文本一致性，重新提取特征
 - **显存未减少**: 确认使用了静态特征配置文件
 - **精度下降**: 验证特征提取时使用的编码器配置一致
+
+## 训练工作流程
+
+### 关键训练路径
+1. **特征提取**: YOLOWorldDetector.extract_feat() 同时提取图像和文本特征
+2. **多模态融合**: 在neck层融合视觉-语言特征（如启用mm_neck）
+3. **动态类别调整**: 训练时设置num_train_classes，测试时使用num_test_classes
+4. **损失计算**: bbox_head.loss() 计算检测、分类和文本对齐损失
+
+### 内存优化策略
+- **冻结策略**: 通过frozen_modules精确控制哪些模块参数需要训练
+- **优化器优化**: 修复了冻结参数被错误添加到优化器的问题
+- **梯度累积**: 通过accumulative_counts参数模拟更大batch size
+- **混合精度**: --amp标志启用FP16训练，减少50%内存占用
+- **预计算特征**: 完全绕过文本编码器前向传播，节省2-4GB显存
+
+## 关键设计决策
+
+### 多编码器架构
+- **CLIP**: 默认选择，视觉-文本对齐效果好
+- **LLaMA**: 中文理解更强，但内存需求大（建议batch_size=1）
+- **Qwen2**: 轻量级中文优化，平衡性能和资源
+- **预计算方式**: 完全静态加载，最优内存效率
+
+### 医学领域适配
+- **专用损失函数**: medical_losses.py包含医学检测特定损失
+- **增强适配器**: enhanced_medical_adapter.py针对医学图像特征增强
+- **类别动态性**: 支持训练时25类固定，推理时任意文本类别

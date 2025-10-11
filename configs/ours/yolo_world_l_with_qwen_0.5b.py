@@ -1,10 +1,4 @@
 # ========== 基础配置 ==========
-"""
-使用Qwen2-0.5B文本编码器的YOLO-World配置
-
-这个配置使用轻量级的Qwen2-0.5B模型作为文本编码器，
-相比LLaMA-7B显著减少显存需求，同时保持强大的中文理解能力。
-"""
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
@@ -18,19 +12,19 @@ custom_imports = dict(
 # ========== 模型参数 ==========
 num_classes = 24
 num_training_classes = 24  # 与检测类别数保持一致
-max_epochs = 50
+max_epochs = 100
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
-text_channels = 512  # Qwen输出维度
+text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 8.3e-5  # 根据total_batch_size调整: 5e-5 × (120/72)
+base_lr = 5e-5  # 根据total_batch_size调整: 5e-5 × (120/72) = 8.3e-5
 weight_decay = 0.05
-train_batch_size_per_gpu = 20
+train_batch_size_per_gpu = 3
 
 # ========== 预训练权重 ==========
 # 预训练权重路径
-load_from='/home/25_liwenjie/code/YOLO-World-Medical/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
+load_from='pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
 
 # 可视化配置
@@ -43,7 +37,6 @@ visualizer = dict(
     name='visualizer')
 
 # ========== 类别定义 ==========
-# 24类医疗细胞类别定义
 classes = [
     "normal",
     "ascus",
@@ -89,7 +82,7 @@ model = dict(
             aggregation_method='mean',  # 文本特征聚合方法
             max_length=512,  # 最大文本长度
             frozen_modules=['all'],  # 冻结所有模块，类似CLIP-base
-            use_lora=False,  # 不使用LoRA
+            # use_lora=False,  # 不使用LoRA
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
@@ -165,12 +158,12 @@ coco_train_dataset = dict(_delete_=True,
                           dataset=dict(
                               metainfo=dict(classes=classes),
                               type='YOLOv5CocoDataset',
-                              data_root='/home/25_liwenjie/datasets/all_5',
+                              data_root='/root/datasets/all_5',
                               ann_file='train.json',
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
+                          class_text_path='data/texts/24_classes_name.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -194,36 +187,46 @@ coco_val_dataset = dict(_delete_=True,
                           dataset=dict(
                               type='YOLOv5CocoDataset',
                               metainfo=dict(classes=classes),
-                              data_root='/home/25_liwenjie/datasets/all_5',
+                              data_root='/root/datasets/all_5',
                               ann_file='test.json',
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
+                          class_text_path='data/texts/24_classes_name.json',
                           pipeline=test_pipeline)
 
-val_dataloader = dict(dataset=coco_val_dataset)
+val_dataloader = dict(
+    batch_size=3,
+    num_workers=4,  # 验证时也减少worker
+    persistent_workers=True,
+    pin_memory=True,
+    dataset=coco_val_dataset)
+
 test_dataloader = val_dataloader
 
 # ========== 训练策略配置 ==========
 # 训练钩子配置
 default_hooks = dict(
+    # 定时器Hook
     timer=dict(type='IterTimerHook'),
+    # 日志记录Hook - 记录损失、学习率等
     logger=dict(
         type='LoggerHook',
-        interval=50,
-        log_metric_by_epoch=True,
-        out_dir=None),
+        interval=50,  # 每50个iteration记录一次
+        log_metric_by_epoch=True,  # 按epoch记录指标
+        out_dir=None),  # 自动使用work_dir
     param_scheduler=dict(
-        scheduler_type='cosine',
+        scheduler_type='cosine',  # 改用cosine调度器，对resume更友好
         lr_factor=0.01,
         max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=-1,
-        save_best=None,
+        save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
+        # 确保保存完整的优化器和调度器状态
         save_optimizer=True,
         save_param_scheduler=True),
+    # 可视化Hook - 训练过程中保存检测结果
     visualization=dict(type='mmdet.DetVisualizationHook'))
 
 custom_hooks = [
@@ -250,14 +253,20 @@ train_cfg = dict(
 # ========== 优化器配置 ==========
 # 优化器配置 - 针对Qwen优化
 optim_wrapper = dict(
-    accumulative_counts=3,  # Qwen-0.5B显存需求较小，减少梯度累积
-    clip_grad=dict(max_norm=1.0),  # Qwen推荐的梯度裁剪
+    # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
+    accumulative_counts=3,  # 有效batch_size = 3×8×3 = 72
+    # 梯度裁剪：防止梯度爆炸
+    clip_grad=dict(max_norm=10.0),
     optimizer=dict(
         _delete_=True,
         type='AdamW',
         lr=base_lr,
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
+    paramwise_cfg=dict(
+        # 由于text_model已经冻结(frozen_modules=['all'])，移除lr_mult设置
+        # 'backbone.text_model': dict(lr_mult=0.01),  # 注释掉，避免冲突
+        custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
 # ========== 评估配置 ==========
@@ -266,14 +275,12 @@ val_evaluator = dict(
     _delete_=True,
     type='mmdet.CocoMetric',
     proposal_nums=(100, 1, 10),
-    ann_file='/home/25_liwenjie/datasets/all_5/test.json',
+    ann_file='/root/datasets/all_5/test.json',
     metric='bbox')
 
 test_evaluator = val_evaluator
 
-# ========== 运行时配置 ==========
-# 工作目录和环境配置
-work_dir = './work_dirs/yolo_world_l_qwen_0.5b'
+# ========== 运行时配置 =========
 log_level = 'INFO'
 log_processor = dict(
     type='LogProcessor',
@@ -287,4 +294,4 @@ env_cfg = dict(
     dist_cfg=dict(backend='nccl'))
 
 # 是否恢复训练
-resume = False
+resume = False  # 修复：从预训练权重开始新训练，不恢复旧checkpoint

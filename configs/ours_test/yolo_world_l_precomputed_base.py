@@ -44,7 +44,7 @@ classes_dict = {
     "urine": [
         "Urine-AUC",
         "Urine-HGUC",
-        "Urine-NILM",
+        # "Urine-NILM",
         "Urine-SHGUC"
     ],
     "thyroid": [
@@ -78,15 +78,15 @@ classes = classes_dict[name]
 data_root_dict = {
     "tct": "/root/datasets/tct",
     "urine": "/root/datasets/urine",
-    "thyroid": "/root/datasets/thyroid",
-    "serousy": "/root/datasets/serousy",
+    "thyroid": "/root/datasets/Thyroid",
+    "serousy": "/root/datasets/Serousy",
     "respiratory": "/root/datasets/respiratory"
 }
 
-# 预计算特征文件路径配置
+# 预计算特征文件路径配置 embeddings/test/24_classes_base.pth test_without_nilm.json
 text_embed_path_dict = {
     "tct": "embeddings/test/tct_clip_base.pth",
-    "urine": "embeddings/test/urine_clip_base.pth",
+    "urine": "embeddings/test/24_classes_base.pth",  # embeddings/test/urine_clip_base.pth
     "thyroid": "embeddings/test/thyroid_clip_base.pth",
     "serousy": "embeddings/test/serousy_clip_base.pth",
     "respiratory": "embeddings/test/respiratory_clip_base.pth"
@@ -95,7 +95,7 @@ text_embed_path_dict = {
 # 文本定义文件路径配置
 class_text_path_dict = {
     "tct": "data/texts/tct.json",
-    "urine": "data/texts/urine.json",
+    "urine": "data/texts/urine_new.json",
     "thyroid": "data/texts/thyroid.json",
     "serousy": "data/texts/serousy.json",
     "respiratory": "data/texts/respiratory.json"
@@ -268,7 +268,7 @@ coco_val_dataset = dict(
         type='YOLOv5CocoDataset',
         metainfo=dict(classes=classes),
         data_root=data_root,
-        ann_file='val.json' if name == 'urine' else 'test.json',
+        ann_file='test_without_nilm.json',
         data_prefix=dict(img='images/test'),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
     class_text_path=class_text_path,
@@ -345,15 +345,25 @@ optim_wrapper = dict(
     constructor='YOLOWv5OptimizerConstructor')
 
 # ========== 评估配置 ==========
+# val_evaluator = dict(
+#     _delete_=True,
+#     type='yolo_world.evaluation.ExcludeClassCocoMetric',
+#     proposal_nums=(100, 1, 10),
+#     ann_file=f'{data_root}/{"test.json"}',
+#     exclude_class_id=exclude_class_id,  # 排除对应数据集的阴性样本
+#     replace_with_second_best=False,  # 不替换为次优类别
+#     metric='bbox'
+# )
+
 val_evaluator = dict(
     _delete_=True,
-    type='yolo_world.evaluation.ExcludeClassCocoMetric',
+    type='mmdet.CocoMetric',
     proposal_nums=(100, 1, 10),
-    ann_file=f'{data_root}/{"val.json" if name == "urine" else "test.json"}',
-    exclude_class_id=exclude_class_id,  # 排除对应数据集的阴性样本
-    replace_with_second_best=False,  # 不替换为次优类别
-    metric='bbox'
-)
+    ann_file=f'{data_root}/{"test_without_nilm.json"}',
+    metric='bbox',
+    classwise=True,
+    format_only=False,
+    backend_args=None)
 
 test_evaluator = val_evaluator
 

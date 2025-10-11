@@ -139,11 +139,13 @@ class YOLOWorldDetector(YOLODetector):
         elif isinstance(batch_data_samples,
                         dict) and 'texts' in batch_data_samples:
             # 如果数据样本是字典且包含texts字段
-            texts = batch_data_samples['texts']
+            texts = batch_data_samples['texts'] # 主要为字典的提取
         elif isinstance(batch_data_samples, list) and hasattr(
                 batch_data_samples[0], 'texts'):
             # 如果数据样本是列表且每个元素都有texts属性
             texts = [data_sample.texts for data_sample in batch_data_samples]
+            # DBBUG 并不是下面的提取方式
+            # print(f"[DEBUG] Extracted texts: {texts}")
         elif hasattr(self, 'text_feats'):
             # 如果模型自身已存储文本特征
             texts = self.texts
@@ -158,7 +160,9 @@ class YOLOWorldDetector(YOLODetector):
             img_feats = self.backbone.forward_image(batch_inputs)
         else:
             # 同时提取图像和文本特征
+            # print(f"[DEBUG] About to call backbone with texts: {texts}")  # 调用前
             img_feats, txt_feats = self.backbone(batch_inputs, texts)
+            # print(f"[DEBUG] Backbone returned txt_feats shape: {txt_feats.shape}") # 调用后
 
         # 如果有颈部网络，进行特征处理
         if self.with_neck:

@@ -12,6 +12,7 @@ if project_root not in sys.path:
 
 """
     暂时还是有很强的问题，需要修改。
+        还得一步一步 改 直接debug
     
     这一块的代码逻辑不能再进行改变了 对于提取文件特征的一个逻辑
         - 修改之后存在特征空间对应不上的问题
@@ -23,8 +24,6 @@ if project_root not in sys.path:
     暂时这样 没什么别的东西 后续会增加对于每一个类别的
         -
         -
-
-    
 """
 def _pad_groups_to_equal_K(groups: List[List[str]]) -> List[List[str]]:
     K = max(len(g) for g in groups)
@@ -65,29 +64,6 @@ class TextFeatureExtractor:
         else:
             raise ValueError(f"不支持的编码器类型: {encoder_type}")
         
-    # 替换一下 可能存在问题    
-    # def _build_clip_encoder(self, model_name=None):
-    #     """构建CLIP编码器"""
-    #     if model_name is None:
-    #         model_name = 'openai/clip-vit-base-patch32'
-    #     from yolo_world.models.backbones.mm_backbone import HuggingCLIPLanguageBackbone
-
-    #     # 使用原始CLIP编码器，不需要LoRA
-    #     encoder = HuggingCLIPLanguageBackbone(
-    #         model_name=model_name,
-    #         frozen_modules=["all"],  # 冻结所有模块
-    #         dropout=0.0,
-    #         add_mask=False,
-    #         training_use_cache=False
-    #     )
-    #     encoder.eval()
-    #     encoder = encoder.to(self.device)
-
-    #     def encode_texts(texts):
-    #         model_input = [[t] for t in texts]
-    #         features = encoder(model_input)
-    #         return features.squeeze(1)
-    #     return encode_texts
 
     def _build_clip_encoder(self, model_name=None):
         if model_name is None:
@@ -106,11 +82,21 @@ class TextFeatureExtractor:
         enc.to(self.device)
         enc.eval()
 
+        # 这里的应该是存在问题的
         def encode_groups(text_groups: List[List[str]]) -> torch.Tensor:
             with torch.no_grad():
+                # 直接使用原始实现的forward方法
+                # 它会返回已经正确处理的特征（内部会先平均再归一化）
                 feats_b_k_d = enc(text_groups).float()   # (B, K, D)
-                feats_b_d   = feats_b_k_d.mean(dim=1)
-                feats_b_d   = F.normalize(feats_b_d, p=2, dim=-1)
+                print(f"feats_b_k_d shape: {feats_b_k_d.shape}")
+
+                # 如果K=1，squeeze掉中间维度
+                if feats_b_k_d.shape[1] == 1:
+                    feats_b_d = feats_b_k_d.squeeze(1)
+                else:
+                    # 对于多个prompts，需要平均
+                    feats_b_d = feats_b_k_d.mean(dim=1)
+                    # 重要：不要再次归一化！HuggingCLIPLanguageBackbone已经归一化过了
             return feats_b_d
 
         return encode_groups
@@ -143,7 +129,7 @@ class TextFeatureExtractor:
         """构建Qwen编码器"""
         if model_name is None:
             model_name = 'Qwen/Qwen2-0.5B'  # 默认使用轻量版本
-        
+
         try:
             from transformers import Qwen2Tokenizer, Qwen2Model
             tokenizer = Qwen2Tokenizer.from_pretrained(model_name)
@@ -234,15 +220,6 @@ class TextFeatureExtractor:
             return embeddings
         return encode_texts
 
-    # def extract_features(self, texts: List[str], batch_size=32) -> torch.Tensor:
-    #     """批量提取文本特征"""
-    #     all_embeddings = []
-    #     for i in range(0, len(texts), batch_size):
-    #         batch_texts = texts[i:i + batch_size]
-    #         with torch.no_grad():
-    #             embeddings = self.encoder(batch_texts)
-    #             all_embeddings.append(embeddings.cpu())
-    #     return torch.cat(all_embeddings, dim=0)
 
     def extract_features(self, texts, batch_size=32) -> torch.Tensor:
         """
@@ -298,6 +275,7 @@ class TextFeatureExtractor:
             projection = torch.nn.Linear(current_dim, target_dim)
             torch.nn.init.xavier_uniform_(projection.weight)
             embeddings = projection(embeddings)
+        
         # 重新归一化
         embeddings = embeddings / embeddings.norm(dim=-1, keepdim=True)
         return embeddings
@@ -336,11 +314,11 @@ def main():
     parser = argparse.ArgumentParser(description='统一的文本特征提取工具（按类分组、多模板均值）')
     parser.add_argument('--text-path', type=str, default='data/texts/24_classes_name.json',
                         help='类别文本JSON文件路径；格式：List[List[str]]，外层每类、内层该类的同义词/别名')
-    parser.add_argument('--output', type=str, default='embeddings/text/24_classes_name.pth',
+    parser.add_argument('--output', type=str, default='test/24_classes_name.pth',
                         help='输出特征文件路径（.pth，字典：{主名称: 向量}）')
     parser.add_argument('--encoder', type=str, default='clip',
                         choices=['clip', 'llama', 'qwen', 'bert', 'sentence-transformer'],
-                        help='编码器类型（clip 支持多模板分组；其他编码器按平铺处理）')
+                        help='编码器类型（clip 支持多模板分组；其他编码器按平铺处理）') # 其它编码器暂时还是先不支持
     parser.add_argument('--model-name', type=str, default='openai/clip-vit-base-patch32',
                         help='具体的模型名称或路径（务必选择与目标维度一致的文本模型）')
     parser.add_argument('--prompt-format', type=str,
@@ -348,7 +326,7 @@ def main():
                         help='多模板用 | 分隔，例如："{}|a photo of {}|a microscopic image of {}"')
     parser.add_argument('--device', type=str, default='cuda:0', help='单GPU时的计算设备')
     parser.add_argument('--target-dim', type=int, default=512, help='目标特征维度（建议与模型一致，如 CLIP ViT-B/32 为 512）')
-    parser.add_argument('--batch-size', type=int, default=32, help='批处理大小（按类分组后的 batch size）')
+    parser.add_argument('--batch-size', type=int, default=64, help='批处理大小（按类分组后的 batch size）')
     parser.add_argument('--multi-gpu', default=False, action='store_true',
                         help='使用多GPU并行（会忽略 --device 参数；按类分组切片到各GPU）')
     parser.add_argument('--gpu-ids', type=str, default='0,1,2,3,4,5,6,7',
@@ -482,7 +460,7 @@ def main():
         inputs_for_extractor = groups if args.encoder == 'clip' else [t for g in groups for t in g]
         embeddings = extractor.extract_features(inputs_for_extractor, args.batch_size)
 
-        # 如果是非 clip，并且做了平铺，需要在这里做“每类聚合均值”
+        # 如果是非 clip，并且做了平铺，需要在这里做“每类聚合均值”  这里感觉是有问题的
         if args.encoder != 'clip':
             # 计算每类有多少条文本（同义词 × 模板）
             counts = [len(g) for g in groups]
@@ -496,7 +474,7 @@ def main():
                 per_class.append(vec)
             embeddings = torch.cat(per_class, dim=0)  # (num_classes, D)
 
-    # 5) 维度检查（默认不做投影；必要时可 --allow-dim-adjust）
+    # 5) 维度检查（默认不做投影；必要时可 --allow-dim-adjust）  这里按道理是不准进行投影的 会影响性能
     if embeddings.shape[1] != args.target_dim:
         if not args.allow_dim_adjust:
             raise ValueError(
@@ -536,173 +514,6 @@ def main():
     for key in sample_keys:
         feat = text_embed_dict[key]
         print(f"  '{key}': 形状={tuple(feat.shape)}, 范数={float(feat.norm()):.3f}")
-
-
-# def main():
-#     parser = argparse.ArgumentParser(description='统一的文本特征提取工具')
-#     parser.add_argument('--text-path', type=str, default='data/texts/24_classes_name.json', 
-#                         help='类别文本JSON文件路径')
-#     parser.add_argument('--output', type=str, default='embeddings/text/24_classes_name.pth', 
-#                         help='输出特征文件路径')
-#     parser.add_argument('--encoder', type=str, default='clip',
-#                         choices=['clip', 'llama', 'qwen', 'bert', 'sentence-transformer'],
-#                         help='编码器类型')
-#     parser.add_argument('--model-name', type=str, default="openai/clip-vit-base-patch32", help='具体的模型名称或路径')
-#     parser.add_argument('--prompt-format', type=str, default='{}', help='文本提示格式')
-#     parser.add_argument('--device', type=str, default='cuda:0', help='单GPU时的计算设备')
-#     parser.add_argument('--target-dim', type=int, default=512, help='目标特征维度（YOLO-World默认512）')
-#     parser.add_argument('--batch-size', type=int, default=32, help='批处理大小')
-#     parser.add_argument('--multi-gpu', default=False, action='store_true', help='使用多GPU并行（会忽略--device参数）')
-#     parser.add_argument('--gpu-ids', type=str, default='0,1,2,3,4,5,6,7', help='多GPU时的GPU ID列表，逗号分隔')
-#     args = parser.parse_args()
-
-#     print(f"\n=== 使用 {args.encoder.upper()} 编码器提取文本特征 ===")
-
-#     # 1. 参数验证和设备配置
-#     if args.multi_gpu:
-#         if torch.cuda.device_count() < 2:
-#             print("⚠️  警告: 系统只有1个GPU，自动切换到单GPU模式")
-#             args.multi_gpu = False
-#         else:
-#             gpu_ids = [int(x.strip()) for x in args.gpu_ids.split(',') if x.strip()]
-#             available_gpus = min(len(gpu_ids), torch.cuda.device_count())
-#             gpu_ids = gpu_ids[:available_gpus]
-#             print(f"🚀 多GPU模式: 使用GPU {gpu_ids}")
-#     else:
-#         print(f"🔧 单GPU模式: 使用设备 {args.device}")
-
-#     # 2. 加载类别文本
-#     with open(args.text_path, 'r') as f:
-#         class_texts = json.load(f)
-#     print(f"\n加载了 {len(class_texts)} 个类别")
-
-#     # 3. 准备文本列表
-#     all_texts = []
-#     text_to_info = {}
-#     for idx, texts_per_class in enumerate(class_texts):
-#         for text in texts_per_class:
-#             formatted_text = args.prompt_format.format(text)
-#             all_texts.append(formatted_text)
-#             text_to_info[formatted_text] = (idx, text)
-#     print(f"总计 {len(all_texts)} 个文本")
-
-#     # 4. 提取特征 - 支持多GPU
-#     if args.multi_gpu and torch.cuda.device_count() > 1:
-#         print(f"\n使用多GPU提取特征...")
-#         gpu_ids = [int(x.strip()) for x in args.gpu_ids.split(',') if x.strip()]
-#         available_gpus = min(len(gpu_ids), torch.cuda.device_count())
-#         gpu_ids = gpu_ids[:available_gpus]
-#         print(f"使用GPU: {gpu_ids}")
-        
-#         # 分割文本到多个GPU
-#         texts_per_gpu = len(all_texts) // len(gpu_ids)
-#         text_chunks = []
-#         for i in range(len(gpu_ids)):
-#             start_idx = i * texts_per_gpu
-#             if i == len(gpu_ids) - 1:  # 最后一个GPU处理剩余的
-#                 end_idx = len(all_texts)
-#             else:
-#                 end_idx = (i + 1) * texts_per_gpu
-#             text_chunks.append(all_texts[start_idx:end_idx])
-        
-#         # 多GPU并行处理 - 使用进程而非线程避免GIL和CUDA上下文问题
-#         import torch.multiprocessing as mp
-#         try:
-#             mp.set_start_method('spawn')
-#         except RuntimeError:
-#             # 已经设置过了，忽略
-#             pass
-        
-        
-#         # 创建临时目录
-#         import tempfile
-#         temp_dir = tempfile.mkdtemp()
-        
-#         # 创建进程
-#         processes = []
-        
-#         for i, (gpu_id, texts_chunk) in enumerate(zip(gpu_ids, text_chunks)):
-#             print(f"  GPU{gpu_id}: 处理 {len(texts_chunk)} 个文本")
-#             p = mp.Process(
-#                 target=extract_on_gpu_worker,
-#                 args=(gpu_id, texts_chunk, args.encoder, args.model_name, args.batch_size, temp_dir)
-#             )
-#             p.start()
-#             processes.append(p)
-        
-#         # 等待所有进程完成
-#         for p in processes:
-#             p.join()
-        
-#         # 收集结果
-#         embeddings_list = []
-#         for gpu_id in gpu_ids:
-#             # 检查错误文件
-#             error_file = os.path.join(temp_dir, f'gpu_{gpu_id}_error.txt')
-#             if os.path.exists(error_file):
-#                 with open(error_file, 'r') as f:
-#                     error_msg = f.read()
-#                 raise RuntimeError(f"GPU {gpu_id}: {error_msg}")
-            
-#             # 加载结果
-#             temp_file = os.path.join(temp_dir, f'gpu_{gpu_id}_embeddings.pth')
-#             if os.path.exists(temp_file):
-#                 embeddings = torch.load(temp_file)
-#                 embeddings_list.append(embeddings)
-#             else:
-#                 raise RuntimeError(f"GPU {gpu_id}: No result file found")
-        
-#         # 清理临时文件
-#         import shutil
-#         shutil.rmtree(temp_dir)
-        
-#         # 合并结果
-#         embeddings = torch.cat(embeddings_list, dim=0)
-#         print(f"多GPU提取完成，合并了 {len(embeddings_list)} 个GPU的结果")
-        
-#     else:
-#         # 单GPU处理
-#         print(f"\n开始提取特征（批大小: {args.batch_size}）...")
-#         extractor = TextFeatureExtractor(
-#             encoder_type=args.encoder,
-#             model_name=args.model_name,
-#             device=args.device
-#         )
-#         print(f"模型: {args.model_name or '默认'}")
-#         embeddings = extractor.extract_features(all_texts, args.batch_size)
-
-#     # 5. 调整维度
-#     if embeddings.shape[1] != args.target_dim:
-#         # 创建临时extractor用于维度调整
-#         temp_extractor = TextFeatureExtractor(
-#             encoder_type=args.encoder,
-#             model_name=args.model_name,
-#             device='cpu'  # 维度调整在CPU上进行
-#         )
-#         embeddings = temp_extractor.adjust_dimension(embeddings, args.target_dim)
-
-#     # 6. 构建特征字典
-#     text_embed_dict = {}
-#     for i, (formatted_text, embedding) in enumerate(zip(all_texts, embeddings)):
-#         idx, original_text = text_to_info[formatted_text]
-#         text_embed_dict[original_text] = embedding
-#         if formatted_text != original_text:
-#             text_embed_dict[formatted_text] = embedding
-#         if i < 3:
-#             print(f"  类别{idx}: '{original_text}' -> 形状 {embedding.shape}")
-
-#     # 7. 保存特征
-#     os.makedirs(os.path.dirname(args.output), exist_ok=True)
-#     torch.save(text_embed_dict, args.output)
-#     print(f"\n✓ 保存了 {len(text_embed_dict)} 个特征到: {args.output}")
-#     print(f"✓ 特征维度: {args.target_dim}")
-
-#     # 8. 验证
-#     print("\n验证特征...")
-#     sample_keys = list(text_embed_dict.keys())[:3]
-#     for key in sample_keys:
-#         feat = text_embed_dict[key]
-#         print(f"  '{key}': 形状={feat.shape}, 范数={feat.norm():.3f}")
 
 if __name__ == '__main__':
     main()

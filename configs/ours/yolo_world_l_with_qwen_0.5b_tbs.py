@@ -1,10 +1,4 @@
 # ========== 基础配置 ==========
-"""
-使用Qwen2-0.5B文本编码器的YOLO-World配置
-
-这个配置使用轻量级的Qwen2-0.5B模型作为文本编码器，
-相比LLaMA-7B显著减少显存需求，同时保持强大的中文理解能力。
-"""
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
@@ -202,8 +196,8 @@ coco_val_dataset = dict(_delete_=True,
                           class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/tbs/all_24.json',
                           pipeline=test_pipeline)
 val_dataloader = dict(
-    batch_size=12,  # 增大验证batch_size，从默认的1增加到32
-    num_workers=8,  # 增加数据加载线程
+    batch_size=3,
+    num_workers=4,
     persistent_workers=True,
     dataset=coco_val_dataset)
     
@@ -224,7 +218,7 @@ default_hooks = dict(
         max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=-1,
-        save_best=None,
+        save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         save_optimizer=True,
         save_param_scheduler=True),
@@ -254,14 +248,20 @@ train_cfg = dict(
 # ========== 优化器配置 ==========
 # 优化器配置 - 针对Qwen优化
 optim_wrapper = dict(
-    accumulative_counts=3,  # Qwen-0.5B显存需求较小，减少梯度累积
-    clip_grad=dict(max_norm=1.0),  # Qwen推荐的梯度裁剪
+    # 启用梯度累积：累积2次梯度再更新，等效于batch_size翻倍
+    accumulative_counts=3,  # 有效batch_size = 3×8×3 = 72
+    # 梯度裁剪：防止梯度爆炸
+    clip_grad=dict(max_norm=10.0),
     optimizer=dict(
         _delete_=True,
         type='AdamW',
         lr=base_lr,
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
+    paramwise_cfg=dict(
+        # 由于text_model已经冻结(frozen_modules=['all'])，移除lr_mult设置
+        # 'backbone.text_model': dict(lr_mult=0.01),  # 注释掉，避免冲突
+        custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
 # ========== 评估配置 ==========
@@ -276,8 +276,6 @@ val_evaluator = dict(
 test_evaluator = val_evaluator
 
 # ========== 运行时配置 ==========
-# 工作目录和环境配置
-work_dir = './work_dirs/yolo_world_l_qwen_0.5b'
 log_level = 'INFO'
 log_processor = dict(
     type='LogProcessor',

@@ -9,22 +9,18 @@ from mmyolo.registry import TRANSFORMS
 @TRANSFORMS.register_module()
 class RandomLoadText:
     """随机加载文本转换器
-
-    该类用于处理多模态目标检测中的文本部分，主要功能包括：
     1. 加载类别文本描述
     2. 随机选择正负样本类别
     3. 生成用于训练的文本描述列表
     4. 重映射标签以匹配选择的类别
-
-    这是YOLO World中处理文本数据的关键部分，实现了图像与文本之间的关联。
     """
     def __init__(self,
-                 text_path: str = None,  # 类别文本描述文件路径
-                 prompt_format: str = '{}',  # 文本提示格式，用于包装类别描述
-                 num_neg_samples: Tuple[int, int] = (80, 80),  # 负样本数量范围
-                 max_num_samples: int = 80,  # 最大样本数
-                 padding_to_max: bool = False,  # 是否填充到最大样本数
-                 padding_value: str = '') -> None:  # 填充值
+                 text_path: str = None,
+                 prompt_format: str = '{}',
+                 num_neg_samples: Tuple[int, int] = (80, 80),
+                 max_num_samples: int = 80,
+                 padding_to_max: bool = False,
+                 padding_value: str = '') -> None: 
         self.prompt_format = prompt_format  # 保存提示格式模板
         self.num_neg_samples = num_neg_samples  # 保存负样本数量范围
         self.max_num_samples = max_num_samples  # 保存最大样本数
@@ -48,11 +44,10 @@ class RandomLoadText:
         Raises:
             ValueError: 当没有有效的标签信息时抛出
         """
-        # 确保能够获取到文本信息
         assert 'texts' in results or hasattr(self, 'class_texts'), (
             'No texts found in results.')
 
-        # 从结果中获取类别文本，如果没有则使用初始化时加载的类别文本
+        # 从结果中获取类别文本，如果没有则使用初始化时加载的类别文本 [('text1'),('text2')...]
         class_texts = results.get(
             'texts',
             getattr(self, 'class_texts', None))
@@ -62,7 +57,7 @@ class RandomLoadText:
         # 确定标签字段名称
         if 'gt_labels' in results:
             gt_label_tag = 'gt_labels'
-        elif 'gt_bboxes_labels' in results:
+        elif 'gt_bboxes_labels' in results: # 实际上使用的是这个label的字段值
             gt_label_tag = 'gt_bboxes_labels'
         else:
             raise ValueError('No valid labels found in results.')
@@ -100,7 +95,7 @@ class RandomLoadText:
         # 创建有效标签掩码（保留在选定类别中的框）
         gt_valid_mask = np.zeros(len(results['gt_bboxes']), dtype=bool)
 
-        # 重映射标签并标记有效的边界框
+        # 重映射标签并标记有效的边界框  在被选中中的类别里面正样本进行保留
         for idx, label in enumerate(results[gt_label_tag]):
             if label in label2ids:
                 gt_valid_mask[idx] = True
@@ -110,7 +105,7 @@ class RandomLoadText:
         results['gt_bboxes'] = results['gt_bboxes'][gt_valid_mask]
         results[gt_label_tag] = results[gt_label_tag][gt_valid_mask]
 
-        # 如果存在实例信息，同样需要重映射标签
+        # 如果存在实例信息，同样需要重映射标签  这里是不需要考虑的
         if 'instances' in results:
             retaged_instances = []
             for idx, inst in enumerate(results['instances']):
@@ -142,13 +137,13 @@ class RandomLoadText:
 
         # 将生成的文本列表添加到结果中
         results['texts'] = texts
-
+        
         return results
 
 
 @TRANSFORMS.register_module()
 class ALLLoadText:
-    """加载所有的文本转换器
+    """加载所有的文本转换器  这里需要查看一下 不确定有没有问题 对于这一部分
 
     该类用于处理多模态目标检测中的文本部分，主要功能包括：
     1. 加载类别文本描述

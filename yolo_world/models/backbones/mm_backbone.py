@@ -130,6 +130,10 @@ class HuggingCLIPLanguageBackbone(BaseModule):
         )
         tokenized = tokenized.to(device=self.model.device)
 
+        # print(f"tokenized shape: {tokenized['input_ids'].shape}")
+        # print(f"max_length used: {tokenized['input_ids'].shape[1]}")
+        # print(f"Example tokens: {tokenized['input_ids'][0]}")  # 
+
         # 获取文本嵌入
         if len(self.frozen_modules) > 0:
             with torch.no_grad():
@@ -137,11 +141,15 @@ class HuggingCLIPLanguageBackbone(BaseModule):
                 txt_feats = txt_outputs.text_embeds
         else:
             txt_outputs = self.model(**tokenized)
-            txt_feats = txt_outputs.text_embeds
+            txt_feats = txt_outputs.text_embeds # [72， 512]
 
         txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
         txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+
+        # print(f"txt_feats shape: {txt_feats.shape}")  # 对txt_feats的维度进行debug
         
+        # raise KeyError("1111")
+    
         return txt_feats
 
     def _freeze_modules(self):
