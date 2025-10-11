@@ -26,6 +26,8 @@
 - 工作目录名 (work_dir)
 """
 
+# 这里下面正常是3090来进行一个运行以及配置
+
 # 继承基础的YOLOv8配置（所有配置文件都使用相同的base）
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'

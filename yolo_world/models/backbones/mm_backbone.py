@@ -103,11 +103,12 @@ class HuggingCLIPLanguageBackbone(BaseModule):
 
     def forward(self, text: List[List[str]]) -> Tensor:
         """前向传播处理文本"""
-        num_per_batch = [len(t) for t in text]
+        num_per_batch = [len(t) for t in text]  # 单一文本的时候是 [3, 24] [batch_size, num_classes]
+        print("TEXT:", text)
         assert max(num_per_batch) == min(num_per_batch), (
             'number of sequences not equal in batch')
         
-        # 展平文本列表
+        # 展平文本列表  这里直接展平成了一个list这样子  每一条都是对应其中一个类别的描述
         flattened_text = list(itertools.chain(*text))
         
         # 处理混合类型输入：确保所有元素都是字符串
@@ -134,13 +135,13 @@ class HuggingCLIPLanguageBackbone(BaseModule):
         if len(self.frozen_modules) > 0:
             with torch.no_grad():
                 txt_outputs = self.model(**tokenized)
-                txt_feats = txt_outputs.text_embeds
+                txt_feats = txt_outputs.text_embeds # [72, 512]
         else:
             txt_outputs = self.model(**tokenized)
             txt_feats = txt_outputs.text_embeds
 
         txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
-        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])  # 换回来一个batch_size [3, 24, 512]
         
         return txt_feats
 
@@ -169,6 +170,270 @@ class HuggingCLIPLanguageBackbone(BaseModule):
         self._freeze_modules()
 
 
+# --------------- 图像条件CLIP（CoCoOp风格）-----------------
+@MODELS.register_module()
+class ImageConditionedCLIPLanguageBackbone(BaseModule):
+    """图像条件的CLIP语言骨干网络（增强版：LayerNorm + Warmup）
+    
+    实现CoCoOp风格的图像条件文本编码：
+    1. 类别的多个描述分别通过CLIP编码
+    2. 使用轻量级MLP将图像特征映射为条件向量
+    3. 条件向量与描述embeddings计算注意力权重
+    4. 加权聚合得到图像相关的类别embedding
+    
+    核心优势：同一类别在不同图像下有不同的文本表示
+    
+    增强特性：
+    - LayerNorm：提升训练稳定性
+    - Warmup策略：训练初期逐渐增大adapter影响，避免过早过拟合
+    - Residual connection：保留原始信息
+    
+    Args:
+        model_name (str): CLIP模型名称，默认'openai/clip-vit-base-patch32'
+        frozen_modules (Sequence[str]): 冻结的模块列表，默认()
+        dropout (float): CLIP的Dropout比例，默认0.0
+        img_channels (int): 图像特征维度，默认512（P5层特征）
+        adapter_hidden_dim (int): Adapter MLP隐藏层维度，默认256
+        adapter_dropout (float): Adapter dropout比例，默认0.1
+        temperature (float): Softmax温度系数，默认0.07（越小权重分布越sharp）
+        enable_adapter (bool): 是否启用adapter（可用于消融实验），默认True
+        warmup_steps (int): Warmup步数，默认1000。在此步数内，adapter权重从0逐渐增大到1
+        use_layer_norm (bool): Adapter是否使用LayerNorm，默认True
+        use_residual (bool): Adapter是否使用残差连接，默认True
+        init_cfg (OptMultiConfig): 初始化配置
+    
+    Examples:
+        >>> # 标准使用
+        >>> text_model = ImageConditionedCLIPLanguageBackbone(
+        ...     model_name='openai/clip-vit-base-patch32',
+        ...     frozen_modules=['all'],
+        ...     warmup_steps=1000
+        ... )
+        >>> # 消融实验：关闭adapter
+        >>> text_model = ImageConditionedCLIPLanguageBackbone(
+        ...     enable_adapter=False
+        ... )
+    """
+    
+    def __init__(self,
+                 model_name: str,
+                 frozen_modules: Sequence[str] = (),
+                 dropout: float = 0.0,
+                 img_channels: int = 512,
+                 adapter_hidden_dim: int = 256,
+                 adapter_dropout: float = 0.1,
+                 temperature: float = 0.07,
+                 enable_adapter: bool = True,
+                 warmup_steps: int = 1000,
+                 use_layer_norm: bool = True,
+                 use_residual: bool = True,
+                 init_cfg: OptMultiConfig = None) -> None:
+        
+        super().__init__(init_cfg=init_cfg)
+        
+        self.frozen_modules = frozen_modules
+        self.img_channels = img_channels
+        self.temperature = temperature
+        self.enable_adapter = enable_adapter
+        self.warmup_steps = warmup_steps
+        
+        # 加载CLIP tokenizer和模型
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        clip_config = CLIPTextConfig.from_pretrained(model_name,
+                                                     attention_dropout=dropout)
+        self.model = CLIPTP.from_pretrained(model_name, config=clip_config)
+        
+        # 获取CLIP文本特征维度
+        self.text_channels = self.model.config.projection_dim
+        
+        # 创建图像条件适配器
+        if self.enable_adapter:
+            from yolo_world.models.layers.image_conditioned_adapter import ImageConditionedTextAdapter
+            self.adapter = ImageConditionedTextAdapter(
+                img_channels=img_channels,
+                text_channels=self.text_channels,
+                hidden_dim=adapter_hidden_dim,
+                dropout=adapter_dropout,
+                use_layer_norm=use_layer_norm,
+                use_residual=use_residual
+            )
+            print(f"ImageConditioned Adapter initialized with {self.adapter.get_num_params():,} parameters")
+            print(f"Warmup steps: {warmup_steps}, LayerNorm: {use_layer_norm}, Residual: {use_residual}")
+        else:
+            self.adapter = None
+        
+        # 注册warmup步数计数器（使用buffer，不参与梯度计算但会被保存）
+        self.register_buffer('global_step', torch.tensor(0, dtype=torch.long))
+        
+        # 冻结CLIP参数
+        self._freeze_modules()
+    
+    def _freeze_modules(self):
+        """冻结CLIP模型参数"""
+        if len(self.frozen_modules) == 0:
+            return
+        
+        if self.frozen_modules[0] == "all":
+            self.model.eval()
+            for _, module in self.model.named_modules():
+                module.eval()
+                for param in module.parameters():
+                    param.requires_grad = False
+            return
+        
+        for name, module in self.model.named_modules():
+            for frozen_name in self.frozen_modules:
+                if name.startswith(frozen_name):
+                    module.eval()
+                    for param in module.parameters():
+                        param.requires_grad = False
+                    break
+    
+    def forward(self, text: List[List[str]], img_global_feat: torch.Tensor = None) -> Tensor:
+        """前向传播处理文本
+        
+        Args:
+            text: 批量文本列表 [batch_size, num_classes]
+                  每个元素是List[str]，包含该类别的多个描述
+                  例如: [[["normal", "normal cell"], ["ascus"]], ...]
+            img_global_feat: 图像全局特征 [batch_size, img_channels]
+        
+        Returns:
+            txt_feats: 文本特征 [batch_size, num_classes, text_channels]
+        """
+        # 获取batch和类别数量
+        batch_size = len(text)
+        num_per_batch = [len(t) for t in text]
+        assert max(num_per_batch) == min(num_per_batch), (
+            'number of sequences not equal in batch')
+        num_classes = num_per_batch[0]
+        
+        # Step 1: 收集所有描述并记录结构
+        all_descriptions = []
+        desc_structure = []  # 记录每个batch-class的描述数量
+        
+        for batch_texts in text:  # 遍历batch
+            for class_descs in batch_texts:  # 遍历类别
+                # 处理类别描述（可能是列表或单个字符串）
+                if isinstance(class_descs, list):
+                    if len(class_descs) == 0:
+                        class_descs = [""]  # 空描述
+                    # 确保都是字符串
+                    processed_descs = []
+                    for desc in class_descs:
+                        if isinstance(desc, str):
+                            processed_descs.append(desc)
+                        elif isinstance(desc, list) and len(desc) > 0:
+                            processed_descs.append(str(desc[0]))
+                        else:
+                            processed_descs.append(str(desc))
+                    desc_structure.append(len(processed_descs))
+                    all_descriptions.extend(processed_descs)
+                elif isinstance(class_descs, str):
+                    desc_structure.append(1)
+                    all_descriptions.append(class_descs)
+                else:
+                    desc_structure.append(1)
+                    all_descriptions.append(str(class_descs))
+        
+        # Step 2: 使用CLIP编码所有描述
+        tokenized = self.tokenizer(
+            text=all_descriptions,
+            return_tensors='pt',
+            padding=True,
+            truncation=True,
+            max_length=77
+        )
+        tokenized = tokenized.to(device=self.model.device)
+        
+        # 获取文本嵌入
+        if len(self.frozen_modules) > 0:
+            with torch.no_grad():
+                txt_outputs = self.model(**tokenized)
+                desc_embeds = txt_outputs.text_embeds  # [N, text_channels]
+        else:
+            txt_outputs = self.model(**tokenized)
+            desc_embeds = txt_outputs.text_embeds
+        
+        # 归一化
+        desc_embeds = desc_embeds / desc_embeds.norm(p=2, dim=-1, keepdim=True)
+        
+        # Step 3: 根据是否有图像特征进行不同处理
+        if img_global_feat is not None and self.enable_adapter and self.adapter is not None:
+            # 使用图像条件加权聚合（带Warmup策略）
+            condition = self.adapter(img_global_feat.to(self.model.device))  # [B, D]
+            # 归一化，做"余弦"
+            condition = condition / (condition.norm(p=2, dim=-1, keepdim=True) + 1e-6)
+
+            # 计算warmup系数
+            if self.training and self.warmup_steps > 0:
+                warmup_alpha = min(1.0, self.global_step.item() / self.warmup_steps)
+            else:
+                warmup_alpha = 1.0  # 推理时或不使用warmup时，完全使用adapter
+
+            aggregated = []
+            idx = 0
+            temp = max(self.temperature, 1e-6)
+
+            for batch_idx in range(batch_size):
+                for class_idx in range(num_classes):
+                    num_desc = desc_structure[batch_idx * num_classes + class_idx]
+                    if num_desc == 1:
+                        aggregated.append(desc_embeds[idx])
+                        idx += 1
+                    else:
+                        class_embeds = desc_embeds[idx:idx+num_desc]  # [num_desc, D] 已L2
+                        
+                        # 计算adapter加权embedding
+                        scores = torch.matmul(class_embeds, condition[batch_idx].unsqueeze(-1)).squeeze(-1)
+                        weights = F.softmax(scores / temp, dim=0)
+                        weighted_emb = (class_embeds * weights.unsqueeze(-1)).sum(0)
+                        
+                        # Warmup策略：在简单平均和adapter加权之间插值
+                        if warmup_alpha < 1.0:
+                            avg_emb = class_embeds.mean(0)
+                            final_emb = warmup_alpha * weighted_emb + (1.0 - warmup_alpha) * avg_emb
+                            aggregated.append(final_emb)
+                        else:
+                            aggregated.append(weighted_emb)
+                        
+                        idx += num_desc
+
+            txt_feats = torch.stack(aggregated)  # [batch_size * num_classes, text_channels]
+            
+            # 训练时更新global_step
+            if self.training:
+                self.global_step += 1
+        
+        else:
+            # 无图像条件时，简单平均多个描述
+            aggregated = []
+            idx = 0
+            
+            for batch_idx in range(batch_size):
+                for class_idx in range(num_classes):
+                    num_desc = desc_structure[batch_idx * num_classes + class_idx]
+                    
+                    if num_desc == 1:
+                        aggregated.append(desc_embeds[idx])
+                    else:
+                        class_embeds = desc_embeds[idx:idx+num_desc]
+                        aggregated.append(class_embeds.mean(0))
+                    
+                    idx += num_desc
+            
+            txt_feats = torch.stack(aggregated)
+        
+        # 归一化并reshape
+        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+        txt_feats = txt_feats.reshape(batch_size, num_classes, self.text_channels)
+        
+        return txt_feats
+    
+    def train(self, mode=True):
+        """设置训练模式，但保持CLIP为eval模式"""
+        super().train(mode)
+        self._freeze_modules()
 
 # --------------- LoRA/PEFT 版 -----------------
 @MODELS.register_module()
@@ -1030,6 +1295,17 @@ class PseudoLanguageBackbone(BaseModule):
 
 @MODELS.register_module()
 class MultiModalYOLOBackbone(BaseModule):
+    """多模态YOLO骨干网络
+    
+    同时处理图像和文本两种模态，支持图像条件的文本编码。
+    
+    Args:
+        image_model (ConfigType): 图像模型配置
+        text_model (ConfigType): 文本模型配置
+        frozen_stages (int): 冻结的阶段数
+        with_text_model (bool): 是否使用文本模型
+        init_cfg (OptMultiConfig): 初始化配置
+    """
 
     def __init__(self,
                  image_model: ConfigType,
@@ -1062,12 +1338,51 @@ class MultiModalYOLOBackbone(BaseModule):
         frozen."""
         super().train(mode)
         self._freeze_stages()
+    
+    def extract_global_feature(self, img_feats: Tuple[Tensor]) -> Tensor:
+        """从多尺度特征提取全局特征
+        
+        用于图像条件的文本编码。对P5（最高层语义特征）进行全局平均池化。
+        
+        Args:
+            img_feats: (P3, P4, P5) 多尺度特征
+                P3: [B, 256, H/8, W/8]
+                P4: [B, 512, H/16, W/16]
+                P5: [B, 512, H/32, W/32]
+        
+        Returns:
+            global_feat: [B, 512] 全局图像特征
+        """
+        # 对P5做全局平均池化
+        p5 = img_feats[2]  # [B, 512, H/32, W/32]
+        global_feat = F.adaptive_avg_pool2d(p5, 1).squeeze(-1).squeeze(-1)  # [B, 512]
+        return global_feat
 
     def forward(self, image: Tensor,
                 text: List[List[str]]) -> Tuple[Tuple[Tensor], Tensor]:
-        img_feats = self.image_model(image)
+        """前向传播
+        
+        Args:
+            image: 输入图像 [B, 3, H, W]
+            text: 文本描述 [B, num_classes]，每个元素可能是列表
+        
+        Returns:
+            img_feats: 多尺度图像特征 (P3, P4, P5)
+            txt_feats: 文本特征 [B, num_classes, text_channels]
+        """
+        # 提取多尺度图像特征
+        img_feats = self.image_model(image)  # (P3, P4, P5)
+        # 0: [B, 256, 80, 80] 1: [B, 512, 40, 40] 2: [B, 512, 20, 20]
+        
         if text is not None and self.with_text_model:
-            txt_feats = self.text_model(text)
+            # 检查文本模型是否支持图像条件（有adapter属性）
+            if hasattr(self.text_model, 'adapter'):
+                # 提取全局特征用于条件文本编码
+                global_feat = self.extract_global_feature(img_feats)
+                txt_feats = self.text_model(text, img_global_feat=global_feat)
+            else:
+                # 标准文本编码（不使用图像条件）
+                txt_feats = self.text_model(text)
             return img_feats, txt_feats
         else:
             return img_feats, None

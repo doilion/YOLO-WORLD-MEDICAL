@@ -21,7 +21,7 @@ from mmyolo.utils import is_metainfo_lower
 def parse_args():
     parser = argparse.ArgumentParser(description='Train a detector')
     parser.add_argument('--config', 
-                        default=r"/root/code/YOLO-World/configs/ours/yolo_world_l.py", 
+                        default=r"/root/code/YOLO-World/configs/ours_new/yolo_world_l_img_conditioned.py", 
                         help='train config file path')
     parser.add_argument('--work-dir', default="../debug", help='the dir to save logs and models')
     parser.add_argument(

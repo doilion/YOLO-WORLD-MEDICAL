@@ -10,9 +10,16 @@ from .yolo_bricks import (
     RepMaxSigmoidCSPLayerWithTwoConv
     )
 
+from .image_conditioned_adapter import (
+    ImageConditionedTextAdapter,
+    MultiScaleImageConditionedAdapter
+)
+
 __all__ = ['CSPLayerWithTwoConv',
            'MaxSigmoidAttnBlock',
            'MaxSigmoidCSPLayerWithTwoConv',
            'RepConvMaxSigmoidCSPLayerWithTwoConv',
            'RepMaxSigmoidCSPLayerWithTwoConv',
-           'ImagePoolingAttentionModule']
+           'ImagePoolingAttentionModule',
+           'ImageConditionedTextAdapter',
+           'MultiScaleImageConditionedAdapter']
