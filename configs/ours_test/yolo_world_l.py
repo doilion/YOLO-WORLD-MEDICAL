@@ -54,7 +54,7 @@ classes_dict = {
     ]
 }
 
-name = 'urine'
+name = 'respiratory'
 text_path = os.path.join('/root/code/YOLO-World/data/texts', name + '.json')
 classes = classes_dict[name]  # 这里可以选择对应的我们应该选择什么类别来进行一个实验或者测试
 num_classes = len(classes)
@@ -74,7 +74,7 @@ persistent_workers = True
 
 
 # 数据集路径配置
-data_root = '/root/datasets/urine'
+data_root = '/root/datasets/respiratory'
 train_ann_file = 'train.json'
 test_ann_file = 'test.json'
 train_img_prefix = 'images/train'
@@ -354,7 +354,7 @@ val_evaluator = dict(
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file=os.path.join(data_root, test_ann_file),
-    exclude_class_id='Urine-NILM',  # 排除 normal 类别
+    exclude_class_id='respiratory tract-Negative samples',  # 排除 normal 类别
     replace_with_second_best=False,  # 不替换为次优类别
     metric='bbox'
 )
