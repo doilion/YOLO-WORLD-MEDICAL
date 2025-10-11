@@ -15,7 +15,7 @@ custom_imports = dict(
 # ========== 模型参数 ==========
 num_classes = 24
 num_training_classes = 24  # 与检测类别数保持一致
-max_epochs = 50
+max_epochs = 100
 close_mosaic_epochs = 10
 save_epoch_intervals = 1
 text_channels = 512
@@ -167,7 +167,7 @@ coco_train_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/tbs/all_24.json',
+                          class_text_path='data/tbs/all_24.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -197,10 +197,18 @@ coco_val_dataset = dict(_delete_=True,
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/tbs/all_24.json',
+                          class_text_path='data/tbs/all_24.json',
                           pipeline=test_pipeline)
 
-val_dataloader = dict(dataset=coco_val_dataset)
+# val_dataloader = dict(dataset=coco_val_dataset)
+
+val_dataloader = dict(
+    batch_size=3,
+    num_workers=4,  # 验证时也减少worker
+    persistent_workers=True,
+    pin_memory=True,
+    dataset=coco_val_dataset)
+
 test_dataloader = val_dataloader
 
 # ========== 训练策略配置 ==========
@@ -219,7 +227,7 @@ default_hooks = dict(
         max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=-1,
-        save_best=None,
+        save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         # 确保保存完整的优化器和调度器状态
         save_optimizer=True,
@@ -266,15 +274,39 @@ optim_wrapper = dict(
         custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
+# optim_wrapper = dict(
+#     optimizer=dict(
+#         type='AdamW',
+#         lr=base_lr,
+#         weight_decay=weight_decay,
+#         batch_size_per_gpu=train_batch_size_per_gpu),
+#     paramwise_cfg=dict(
+#         custom_keys={
+#             # 'backbone.text_model': dict(lr_mult=0.01),
+#             'logit_scale': dict(weight_decay=0.0)
+#         }),
+#     constructor='YOLOWv5OptimizerConstructor')
+
 # ========== 评估配置 ==========
 # 训练的时候设置的一个评估器
+# val_evaluator = dict(
+#     _delete_=True,
+#     type='mmdet.CocoMetric',
+#     proposal_nums=(100, 1, 10),
+#     ann_file='/root/datasets/all_5/test.json',
+#     classwise=True,
+#     metric='bbox')
+
 val_evaluator = dict(
     _delete_=True,
-    type='mmdet.CocoMetric',
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
-    # class_wise=True,
-    metric='bbox')
+    exclude_class_id='normal',  # 排除对应数据集的阴性样本
+    replace_with_second_best=False,  # 不替换为次优类别
+    classwise=True,
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 

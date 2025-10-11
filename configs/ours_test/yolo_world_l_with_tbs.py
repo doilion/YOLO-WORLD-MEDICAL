@@ -39,7 +39,7 @@ classes_dict = {
     "respiratory": [
         "respiratory tract-Diseased cells", "respiratory tract-Negative samples",
         "respiratory tract-Small cell carcinoma", "respiratory tract-Squamous cell cinoma",
-        "respiratory tract-Suspicious for Malignancy", "respiratory tract-adenocarcinoma"
+        "respiratory tract-adenocarcinoma"
     ],
     "tct": [
         "normal", "ascus", "asch", "lsil", "hsil_scc_omn",

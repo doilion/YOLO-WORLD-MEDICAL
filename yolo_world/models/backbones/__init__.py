@@ -16,6 +16,8 @@ from .mm_backbone import (
     Llama32_3BLanguageBackbone
 )
 
+from .precomputed_backbone import PrecomputedLanguageBackbone
+
 from .enhanced_medical_adapter import (
     EnhancedMedicalCLIPAdapter,
     MedicalTermAdapter,
@@ -29,6 +31,7 @@ __all__ = [
     'HuggingVisionBackbone',
     'HuggingCLIPLanguageBackbone',
     'PseudoLanguageBackbone',
+    'PrecomputedLanguageBackbone',
     'PEFTCLIPLanguageBackbone',
     'LLaMALanguageBackbone',
     'QwenLanguageBackbone',
