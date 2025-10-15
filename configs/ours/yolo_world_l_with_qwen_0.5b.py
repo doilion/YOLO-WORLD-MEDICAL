@@ -271,12 +271,24 @@ optim_wrapper = dict(
 
 # ========== 评估配置 ==========
 # 评估器配置
+# val_evaluator = dict(
+#     _delete_=True,
+#     type='mmdet.CocoMetric',
+#     proposal_nums=(100, 1, 10),
+#     ann_file='/root/datasets/all_5/test.json',
+#     metric='bbox')
+
+
 val_evaluator = dict(
     _delete_=True,
-    type='mmdet.CocoMetric',
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
-    metric='bbox')
+    exclude_class_id='normal',  # 排除 normal 类别
+    classwise=True,
+    replace_with_second_best=False,  # 不替换为次优类别
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 
