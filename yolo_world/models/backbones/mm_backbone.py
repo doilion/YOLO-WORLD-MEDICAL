@@ -17,6 +17,14 @@ try:
 except ImportError:
     print("Warning: Qwen2 models not available. Please upgrade transformers to >= 4.37.0 for Qwen2 support.")
     QWEN2_AVAILABLE = False
+
+# 条件导入Conch相关模块
+try:
+    from conch.open_clip_custom import create_model_from_pretrained, get_tokenizer
+    CONCH_AVAILABLE = True
+except ImportError:
+    print("Warning: Conch models not available. Please install conch: pip install conch-fork")
+    CONCH_AVAILABLE = False
 from transformers import DistilBertTokenizer, DistilBertModel, DistilBertConfig
 from transformers import GPT2Tokenizer, GPT2LMHeadModel, GPT2Config
 import torch.nn as nn
@@ -2305,3 +2313,211 @@ class QwenPromptLearningBackbone(BaseModule):
         for module in self.model.modules():
             if isinstance(module, nn.Dropout):
                 module.eval()
+
+
+# --------------- Conch病理学文本编码器 -----------------
+@MODELS.register_module()
+class ConchLanguageBackbone(BaseModule):
+    """Conch-based Language Backbone for YOLO-World
+
+    Conch (CONtrastive learning from Captions for Histopathology) is a visual-language
+    foundation model specifically designed for computational pathology. It was pretrained
+    on 1.17M histopathology image-caption pairs and achieves state-of-the-art performance
+    on pathology image understanding tasks.
+
+    This implementation uses Conch's text encoder to generate medical/pathology-specific
+    text embeddings for the 24 medical cell types in this project.
+
+    Architecture:
+        - Text Encoder: L12-E768-H12 (110M params)
+        - Output dimension: 512 (same as CLIP for compatibility)
+        - Based on OpenCLIP architecture
+
+    Args:
+        model_name (str): Conch model identifier, default 'conch_ViT-B-16'
+        hf_auth_token (str): HuggingFace authentication token (required for download)
+        frozen_modules (Sequence[str]): List of module names to freeze
+        dropout (float): Dropout rate (default 0.0)
+        embed_dims (int): Output embedding dimensions (default 512)
+        max_length (int): Maximum text sequence length (default 77, same as CLIP)
+        init_cfg (OptMultiConfig): Initialization config
+
+    Examples:
+        >>> # Basic usage with frozen encoder
+        >>> text_model = ConchLanguageBackbone(
+        ...     model_name='conch_ViT-B-16',
+        ...     hf_auth_token='your_hf_token',
+        ...     frozen_modules=['all']
+        ... )
+        >>>
+        >>> # Trainable encoder for fine-tuning
+        >>> text_model = ConchLanguageBackbone(
+        ...     hf_auth_token='your_hf_token',
+        ...     frozen_modules=[]
+        ... )
+
+    Note:
+        - Requires registration on HuggingFace and agreeing to Conch's terms of use
+        - Install conch package: pip install conch-fork
+        - Model weights: hf_hub:MahmoodLab/conch
+        - For academic research use only (non-commercial)
+    """
+
+    def __init__(self,
+                 model_name: str = 'conch_ViT-B-16',
+                 hf_auth_token: str = None,
+                 frozen_modules: Sequence[str] = (),
+                 dropout: float = 0.0,
+                 embed_dims: int = 512,
+                 max_length: int = 77,
+                 init_cfg: OptMultiConfig = None) -> None:
+
+        super().__init__(init_cfg=init_cfg)
+
+        # 检查Conch是否可用
+        if not CONCH_AVAILABLE:
+            raise ImportError(
+                "Conch模型不可用。请安装conch包:\n"
+                "  pip install conch-fork\n"
+                "并确保已在HuggingFace上注册并同意使用条款。"
+            )
+
+        if hf_auth_token is None:
+            raise ValueError(
+                "需要HuggingFace认证token才能下载Conch模型。\n"
+                "请前往 https://huggingface.co/MahmoodLab/CONCH 注册并获取token，\n"
+                "然后设置 hf_auth_token='your_token'"
+            )
+
+        self.frozen_modules = frozen_modules
+        self.embed_dims = embed_dims
+        self.max_length = max_length
+        self.hf_auth_token = hf_auth_token
+
+        print(f"Loading Conch model: {model_name}")
+        print("Note: This may take a few minutes for first-time download...")
+
+        # 使用Conch的专用API加载模型
+        try:
+            self.model, self.preprocess = create_model_from_pretrained(
+                model_name,
+                "hf_hub:MahmoodLab/conch",
+                hf_auth_token=hf_auth_token
+            )
+            # 获取tokenizer（不需要参数）
+            self.tokenizer = get_tokenizer()
+            print("✓ Conch model loaded successfully!")
+        except Exception as e:
+            raise RuntimeError(
+                f"Failed to load Conch model. Error: {str(e)}\n"
+                "Please check:\n"
+                "1. HuggingFace token is valid\n"
+                "2. You have agreed to the model terms at https://huggingface.co/MahmoodLab/CONCH\n"
+                "3. conch package is correctly installed"
+            )
+
+        # 冻结模块
+        self._freeze_modules()
+
+        print(f"Conch Text Encoder initialized:")
+        print(f"  - Architecture: L12-E768-H12 (110M params)")
+        print(f"  - Output dims: {embed_dims}")
+        print(f"  - Frozen: {len(frozen_modules) > 0}")
+        print(f"  - Specialized for: Pathology/Medical images")
+
+    def _freeze_modules(self):
+        """冻结指定的模块"""
+        if len(self.frozen_modules) == 0:
+            # 不冻结任何模块
+            return
+
+        if self.frozen_modules[0] == "all":
+            # 冻结所有模块
+            self.model.eval()
+            for _, module in self.model.named_modules():
+                module.eval()
+                for param in module.parameters():
+                    param.requires_grad = False
+            return
+
+        # 冻结指定模块
+        for name, module in self.model.named_modules():
+            for frozen_name in self.frozen_modules:
+                if name.startswith(frozen_name):
+                    module.eval()
+                    for param in module.parameters():
+                        param.requires_grad = False
+                    break
+
+    def forward(self, text: List[List[str]]) -> Tensor:
+        """前向传播处理文本
+
+        Args:
+            text (List[List[str]]): 批量文本列表
+                格式: [[class1, class2, ...], [class1, class2, ...], ...]
+                每个batch包含num_classes个类别描述
+
+        Returns:
+            Tensor: 文本特征 [batch_size, num_classes, embed_dims]
+        """
+        # 检查输入格式
+        num_per_batch = [len(t) for t in text]
+        assert max(num_per_batch) == min(num_per_batch), (
+            'number of sequences not equal in batch')
+
+        # 展平文本列表
+        flattened_text = list(itertools.chain(*text))
+
+        # 处理混合类型输入：确保所有元素都是字符串
+        processed_text = []
+        for t in flattened_text:
+            if isinstance(t, list) and len(t) > 0:
+                processed_text.append(t[0])  # 取列表第一个元素
+            elif isinstance(t, str):
+                processed_text.append(t)
+            else:
+                processed_text.append(str(t))  # 强制转换为字符串
+
+        # 使用Conch的tokenizer进行分词
+        # Conch使用类似CLIP的tokenization方式
+        # 重要: 需要 padding=True 确保所有序列长度一致
+        tokenized = self.tokenizer(processed_text, padding=True)
+
+        # 将tokenized的list转换为tensor
+        # Conch tokenizer返回BatchEncoding，其中的值是list而非tensor
+        device = next(self.model.parameters()).device
+        tokenized_tensor = {}
+        for key, value in tokenized.items():
+            if isinstance(value, list):
+                # 转换list为tensor
+                tokenized_tensor[key] = torch.tensor(value, device=device)
+            else:
+                # 如果已经是tensor，直接移到设备
+                tokenized_tensor[key] = value.to(device=device)
+        # Conch的encode_text只需要input_ids，不需要整个dict
+        input_ids = tokenized_tensor['input_ids']
+
+        # 使用Conch的encode_text方法获取文本嵌入
+        if len(self.frozen_modules) > 0:
+            with torch.no_grad():
+                # Conch的encode_text返回归一化的特征
+                txt_feats = self.model.encode_text(
+                    input_ids,
+                    normalize=True  # Conch默认进行L2归一化
+                )
+        else:
+            txt_feats = self.model.encode_text(
+                input_ids,
+                normalize=True
+            )
+
+        # txt_feats shape: [total_texts, 512]
+        # 重塑为 [batch_size, num_classes, embed_dims]
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+
+        return txt_feats
+
+    def train(self, mode=True):
+        """设置训练模式"""
+        super().train(mode)
+        self._freeze_modules()

@@ -1,7 +1,7 @@
 # Copyright (c) Tencent Inc. All rights reserved.
 import torch
 from torch import Tensor
-from typing import List, Optional
+from typing import List, Optional, Dict
 from mmengine.model import BaseModule
 from mmyolo.registry import MODELS
 from mmdet.utils import OptMultiConfig
@@ -10,25 +10,31 @@ from mmdet.utils import OptMultiConfig
 @MODELS.register_module()
 class PrecomputedLanguageBackbone(BaseModule):
     """预计算文本特征的Language Backbone
-    
+
     该backbone直接加载预先计算好的文本特征，避免训练时重复计算，
     可以显著减少显存占用（2-4GB）并加速训练（20-30%）。
-    
+
     Args:
         text_embed_path (str): 预计算文本特征文件路径
         test_embed_path (str, optional): 测试时使用的文本特征路径
         default_class_index (int): 默认类别索引，默认为0
+        class_name_mapping (dict, optional): 类别名称映射表，用于将测试时的类别名映射到预计算特征的键
+            例如: {"respiratory tract-Negative samples": "normal"}
         init_cfg (dict, optional): 初始化配置
     """
-    
+
     def __init__(self,
                  text_embed_path: str,
                  test_embed_path: Optional[str] = None,
                  default_class_index: int = 0,
+                 class_name_mapping: Optional[Dict[str, str]] = None,
                  init_cfg: OptMultiConfig = None):
         super().__init__(init_cfg)
-        
+
         self.default_class_index = default_class_index
+
+        # 设置类别名称映射（用于处理Negative samples等子数据集特有类别）
+        self.class_name_mapping = class_name_mapping or {}
         
         # 加载预计算的文本特征
         print(f"Loading precomputed text features from: {text_embed_path}")
@@ -123,11 +129,22 @@ class PrecomputedLanguageBackbone(BaseModule):
                 # 处理类别名称格式
                 if isinstance(class_name, list) and len(class_name) > 0:
                     class_name = class_name[0]
-                
+
                 # 去除可能的路径前缀（例如 "class_name/0" -> "class_name"）
                 if isinstance(class_name, str) and "/" in class_name:
                     class_name = class_name.split("/")[0]
-                
+
+                # 应用类别名称映射（如果配置了）
+                if class_name in self.class_name_mapping:
+                    original_name = class_name
+                    class_name = self.class_name_mapping[class_name]
+                    # 仅在第一次看到时打印，避免刷屏
+                    if not hasattr(self, '_mapping_logged'):
+                        self._mapping_logged = set()
+                    if original_name not in self._mapping_logged:
+                        print(f"Mapped '{original_name}' → '{class_name}'")
+                        self._mapping_logged.add(original_name)
+
                 # 获取预计算特征
                 if class_name in embed_dict:
                     features = embed_dict[class_name]

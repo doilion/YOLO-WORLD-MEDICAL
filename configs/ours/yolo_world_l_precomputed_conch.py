@@ -1,62 +1,73 @@
 # ========== 基础配置 ==========
 """
-使用Qwen2-0.5B文本编码器的YOLO-World优化配置
+YOLO-World with Pre-computed Conch Features for Medical Cell Detection
 
-这个配置基于诊断报告的建议进行了优化：
-1. 大幅提升学习率到1.5e-3以解决欠拟合问题
-2. 增加训练轮数到120轮
-3. 添加warmup调度器以稳定训练
-4. 简化优化器配置
+⚠️ **注意：此配置尚未验证！**
+   - 仅为理论配置，未经过实际训练测试
+   - 推荐先使用 yolo_world_l_with_conch.py（已验证可用）
+   - 如需使用预计算特征，请先进行验证测试
 
-优化时间：2025-08-05
+使用预提取的Conch文本特征，完全不加载Conch模型，显存占用最低。
+
+理论优势：
+1. 显存占用大幅减少（不需要加载Conch模型）
+2. 训练速度更快（无需动态文本编码）
+3. 保持Conch的文本理解能力
+
+使用步骤（需先验证）：
+1. 提取Conch特征：
+   conda activate yolo-world-py39
+   python tools/extract_text_features.py \
+       --text-path data/texts/24_classes_name.json \
+       --output embeddings/conch_24_classes.pth \
+       --encoder conch
+
+2. 使用本配置训练：
+   ./tools/dist_train.sh configs/ours/yolo_world_l_precomputed_conch.py 8 --amp
+
+3. 验证训练是否正常运行
 """
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
 
 # ========== 导入配置 ==========
-# 导入自定义的模块
 custom_imports = dict(
     imports=['yolo_world'],
     allow_failed_imports=False)
 
 # ========== 模型参数 ==========
 num_classes = 24
-num_training_classes = 24  # 与检测类别数保持一致
-max_epochs = 100  # 增加训练轮数以充分学习
-close_mosaic_epochs = 10  # 最后10轮关闭Mosaic增强
+num_training_classes = 24
+max_epochs = 100
+close_mosaic_epochs = 10
 save_epoch_intervals = 1
-text_channels = 512  # Qwen输出维度
+text_channels = 512  # Conch输出512维特征
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-
-# ========== 训练参数 ==========
-# 关键改进：大幅提升学习率
-base_lr = 8.3e-5
+base_lr = 5e-5
 weight_decay = 0.05
-train_batch_size_per_gpu = 20  # Qwen-0.5B显存需求较小
+train_batch_size_per_gpu = 8  # 可以增加batch size，因为显存更充足
 
 # ========== 预训练权重 ==========
-# 预训练权重路径
-load_from='/home/25_liwenjie/code/YOLO-World-Medical/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
+load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
 persistent_workers = True
 
 # 可视化配置
 visualizer = dict(
     type='mmdet.DetLocalVisualizer',
     vis_backends=[
-        dict(type='LocalVisBackend'),  # 本地保存
-        dict(type='TensorboardVisBackend')  # 同时支持Tensorboard
+        dict(type='LocalVisBackend'),
+        dict(type='TensorboardVisBackend')
     ],
     name='visualizer')
 
 # ========== 类别定义 ==========
-# 24类医疗细胞类别定义（已移除 respiratory tract-Suspicious for Malignancy）
 classes = [
     "normal",
     "ascus",
     "asch",
-    "lsil", 
+    "lsil",
     "hsil_scc_omn",
     "dysbacteriosis_herpes_act",
     "ec",
@@ -90,14 +101,12 @@ model = dict(
         _delete_=True,
         type='MultiModalYOLOBackbone',
         image_model={{_base_.model.backbone}},
+        # 使用预计算的Conch文本特征（不加载Conch模型）
         text_model=dict(
-            type='QwenLanguageBackbone',  # 使用新的Qwen编码器
-            model_name='Qwen/Qwen2-0.5B',  # Qwen2-0.5B模型
-            embed_dims=512,  # 输出特征维度
-            aggregation_method='mean',  # 文本特征聚合方法
-            max_length=512,  # 最大文本长度
-            frozen_modules=['all'],  # 冻结所有模块，类似CLIP-base
-            use_lora=False,  # 不使用LoRA
+            type='PrecomputedLanguageBackbone',
+            embed_dims=512,
+            embed_path='embeddings/conch_24_classes.pth',  # 预提取的Conch特征
+            use_checkpoint=False
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
@@ -121,7 +130,6 @@ model = dict(
     ))
 
 # ========== 数据管道配置 ==========
-# 数据处理配置
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -173,12 +181,12 @@ coco_train_dataset = dict(_delete_=True,
                           dataset=dict(
                               metainfo=dict(classes=classes),
                               type='YOLOv5CocoDataset',
-                              data_root='/home/25_liwenjie/datasets/all_5',
+                              data_root='/root/datasets/all_5',
                               ann_file='train.json',
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
-                                              min_size=32)),  # 保持原有设置
-                          class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
+                                              min_size=32)),
+                          class_text_path='data/texts/24_classes_name.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -198,28 +206,28 @@ test_pipeline = [
 ]
 
 coco_val_dataset = dict(_delete_=True,
-                        type='MultiModalDataset',
-                        dataset=dict(
-                            type='YOLOv5CocoDataset',
-                            metainfo=dict(classes=classes),
-                            data_root='/home/25_liwenjie/datasets/all_5',
-                            ann_file='test.json',
-                            data_prefix=dict(img='images/test'),
-                            filter_cfg=dict(filter_empty_gt=False, 
-                                            min_size=32)),  # 保持原有设置
-                        class_text_path='/home/25_liwenjie/code/YOLO-World-Medical/data/texts/24_classes_name.json',
-                        pipeline=test_pipeline)
+                          type='MultiModalDataset',
+                          dataset=dict(
+                              type='YOLOv5CocoDataset',
+                              metainfo=dict(classes=classes),
+                              data_root='/root/datasets/all_5',
+                              ann_file='test.json',
+                              data_prefix=dict(img='images/test'),
+                              filter_cfg=dict(filter_empty_gt=False,
+                                              min_size=32)),
+                          class_text_path='data/texts/24_classes_name.json',
+                          pipeline=test_pipeline)
 
 val_dataloader = dict(
-    batch_size=12,  # 增大验证batch_size，从默认的1增加到32
-    num_workers=8,  # 增加数据加载线程
+    batch_size=4,  # 可以增加，因为显存充足
+    num_workers=4,
     persistent_workers=True,
+    pin_memory=True,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader
 
 # ========== 训练策略配置 ==========
-# 训练钩子配置 - 优化的学习率调度器
 default_hooks = dict(
     timer=dict(type='IterTimerHook'),
     logger=dict(
@@ -228,34 +236,12 @@ default_hooks = dict(
         log_metric_by_epoch=True,
         out_dir=None),
     param_scheduler=dict(
-        type='YOLOv5ParamSchedulerHook',
         scheduler_type='cosine',
         lr_factor=0.01,
-        max_epochs=max_epochs,
-        warmup_epochs=5.0,  # 添加5轮warmup以稳定训练
-        warmup_momentum=0.8,
-        warmup_bias_lr=0.1),
-    # 方案2: Polynomial衰减（备选）
-    # param_scheduler=dict(
-    #     type='PolyLR',
-    #     eta_min=base_lr * 0.01,
-    #     power=0.9,
-    #     max_epochs=max_epochs,
-    #     warmup='linear',
-    #     warmup_epochs=5,
-    #     warmup_ratio=0.001),
-    
-    # 方案3: MultiStep（备选）
-    # param_scheduler=dict(
-    #     type='MultiStepLR',
-    #     milestones=[80, 100],
-    #     gamma=0.1,
-    #     warmup='linear',
-    #     warmup_epochs=5,
-    #     warmup_ratio=0.001),
+        max_epochs=max_epochs),
     checkpoint=dict(
         max_keep_ckpts=-1,
-        save_best='auto',  # 自动保存最佳模型
+        save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         save_optimizer=True,
         save_param_scheduler=True),
@@ -275,7 +261,7 @@ custom_hooks = [
         switch_pipeline=train_pipeline_stage2)
 ]
 
-# 训练配置
+# ========== 训练参数 ==========
 train_cfg = dict(
     max_epochs=max_epochs,
     val_interval=1,
@@ -283,40 +269,34 @@ train_cfg = dict(
                         _base_.val_interval_stage2)])
 
 # ========== 优化器配置 ==========
-# 优化器配置 - 添加YOLOWv5OptimizerConstructor防止梯度NaN
 optim_wrapper = dict(
-    accumulative_counts=3,  # Qwen-0.5B显存需求较小
-    clip_grad=dict(max_norm=1.0, norm_type=2),
+    accumulative_counts=2,  # 有效batch_size = 2×8×8 = 128
+    clip_grad=dict(max_norm=10.0),
     optimizer=dict(
         _delete_=True,
         type='AdamW',
         lr=base_lr,
         weight_decay=weight_decay,
-        eps=1e-8,
-        betas=(0.9, 0.999),
         batch_size_per_gpu=train_batch_size_per_gpu),
     paramwise_cfg=dict(
-        # 为文本编码器设置较小的学习率防止梯度爆炸
-        custom_keys={
-            'backbone.text_model': dict(lr_mult=0.01),
-            'logit_scale': dict(weight_decay=0.0)
-        }),
+        custom_keys={'logit_scale': dict(weight_decay=0.0)}),
     constructor='YOLOWv5OptimizerConstructor')
 
 # ========== 评估配置 ==========
-# 评估器配置
 val_evaluator = dict(
     _delete_=True,
-    type='mmdet.CocoMetric',
+    type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 1, 10),
-    ann_file='/home/25_liwenjie/datasets/all_5/test.json',
-    metric='bbox')
+    ann_file='/root/datasets/all_5/test.json',
+    exclude_class_id='normal',
+    classwise=True,
+    replace_with_second_best=False,
+    metric='bbox'
+)
 
 test_evaluator = val_evaluator
 
 # ========== 运行时配置 ==========
-# 工作目录和环境配置
-work_dir = './work_dirs/yolo_world_l_qwen_0.5b_optimized'
 log_level = 'INFO'
 log_processor = dict(
     type='LogProcessor',
@@ -329,15 +309,4 @@ env_cfg = dict(
     mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
-# 是否恢复训练
 resume = False
-
-# 优化说明
-"""
-主要优化点：
-1. 学习率从8.3e-5提升到1.5e-3（提升18倍）
-2. 训练轮数从50增加到120轮
-3. 添加3轮warmup以稳定早期训练
-4. 简化优化器配置，移除可能导致学习率过低的paramwise设置
-5. 添加save_best='auto'自动保存最佳检查点
-"""

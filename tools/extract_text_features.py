@@ -53,6 +53,8 @@ class TextFeatureExtractor:
         """构建指定类型的编码器"""
         if encoder_type == 'clip':
             return self._build_clip_encoder(model_name)
+        elif encoder_type == 'conch':
+            return self._build_conch_encoder(model_name)
         elif encoder_type == 'llama':
             return self._build_llama_encoder(model_name)
         elif encoder_type == 'qwen':
@@ -101,7 +103,64 @@ class TextFeatureExtractor:
 
         return encode_groups
 
+    def _build_conch_encoder(self, model_name=None):
+        """构建Conch编码器（病理学专用）
 
+        Conch是专门为病理学图像设计的视觉-语言模型，在医学细胞识别任务上
+        比通用CLIP有更好的性能。
+
+        注意：
+        - 需要HuggingFace token
+        - 需要安装: pip install conch-fork
+        - 输出维度: 512（与CLIP相同）
+        """
+        if model_name is None:
+            model_name = 'conch_ViT-B-16'
+
+        # 检查环境变量中的HF_TOKEN
+        import os
+        hf_token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGING_FACE_HUB_TOKEN')
+        if hf_token is None:
+            raise ValueError(
+                "Conch编码器需要HuggingFace token。请设置环境变量:\n"
+                "  export HF_TOKEN='your_token_here'\n"
+                "或在命令行传入 --hf-token 参数"
+            )
+
+        from yolo_world.models.backbones.mm_backbone import ConchLanguageBackbone
+
+        print(f"正在加载Conch模型（首次使用会下载模型，请耐心等待）...")
+        enc = ConchLanguageBackbone(
+            model_name=model_name,
+            hf_auth_token=hf_token,
+            frozen_modules=["all"],
+            embed_dims=512,
+            max_length=77
+        )
+        enc.to(self.device)
+        enc.eval()
+
+        print("✓ Conch模型加载成功！")
+        print("  - 模型: 病理学专用文本编码器")
+        print("  - 输出维度: 512")
+        print("  - 优势: 理解医学术语，适合细胞分类")
+
+        def encode_groups(text_groups: List[List[str]]) -> torch.Tensor:
+            with torch.no_grad():
+                # 使用Conch的forward方法，返回归一化的特征
+                feats_b_k_d = enc(text_groups).float()  # (B, K, D)
+                print(f"feats_b_k_d shape: {feats_b_k_d.shape}")
+
+                # 如果K=1，squeeze掉中间维度
+                if feats_b_k_d.shape[1] == 1:
+                    feats_b_d = feats_b_k_d.squeeze(1)
+                else:
+                    # 对于多个prompts，需要平均
+                    feats_b_d = feats_b_k_d.mean(dim=1)
+                    # Conch已经在内部进行了归一化
+            return feats_b_d
+
+        return encode_groups
 
     def _build_llama_encoder(self, model_name=None):
         """构建LLaMA编码器  暂时未测试 先不使用"""
@@ -223,12 +282,12 @@ class TextFeatureExtractor:
 
     def extract_features(self, texts, batch_size=32) -> torch.Tensor:
         """
-        clip 分支：texts 传 List[List[str]]（每类一组prompts）
+        clip/conch 分支：texts 传 List[List[str]]（每类一组prompts）
         其他分支：保持原来的 List[str] 平铺方式
         """
         all_embeddings = []
 
-        if self.encoder_type == 'clip':
+        if self.encoder_type in ['clip', 'conch']:
             groups = texts  # 这里应是 List[List[str]]
             for batch in _iter_batches(groups, batch_size):
                 batch = _pad_groups_to_equal_K(batch)  # 同一batch内K对齐
@@ -317,10 +376,12 @@ def main():
     parser.add_argument('--output', type=str, default='test/24_classes_name.pth',
                         help='输出特征文件路径（.pth，字典：{主名称: 向量}）')
     parser.add_argument('--encoder', type=str, default='clip',
-                        choices=['clip', 'llama', 'qwen', 'bert', 'sentence-transformer'],
-                        help='编码器类型（clip 支持多模板分组；其他编码器按平铺处理）') # 其它编码器暂时还是先不支持
+                        choices=['clip', 'conch', 'llama', 'qwen', 'bert', 'sentence-transformer'],
+                        help='编码器类型（clip/conch 支持多模板分组；其他编码器按平铺处理）')
     parser.add_argument('--model-name', type=str, default='openai/clip-vit-base-patch32',
                         help='具体的模型名称或路径（务必选择与目标维度一致的文本模型）')
+    parser.add_argument('--hf-token', type=str, default=None,
+                        help='HuggingFace token（Conch编码器必需）')
     parser.add_argument('--prompt-format', type=str,
                         default='{}',
                         help='多模板用 | 分隔，例如："{}|a photo of {}|a microscopic image of {}"')
@@ -338,6 +399,23 @@ def main():
     args = parser.parse_args()
 
     print(f"\n=== 使用 {args.encoder.upper()} 编码器提取文本特征 ===")
+
+    # 设置Conch所需的环境变量
+    if args.encoder == 'conch':
+        import os
+        if args.hf_token:
+            os.environ['HF_TOKEN'] = args.hf_token
+            print(f"✓ 使用提供的HuggingFace token")
+        elif not os.environ.get('HF_TOKEN') and not os.environ.get('HUGGING_FACE_HUB_TOKEN'):
+            print("❌ Conch编码器需要HuggingFace token!")
+            print("请通过以下方式之一提供token:")
+            print("  1. 命令行参数: --hf-token 'your_token'")
+            print("  2. 环境变量: export HF_TOKEN='your_token'")
+            print("\n获取token:")
+            print("  - 访问 https://huggingface.co/MahmoodLab/CONCH")
+            print("  - 同意使用条款")
+            print("  - 在 https://huggingface.co/settings/tokens 创建token")
+            return
 
     # 1) 设备/多卡检查
     if args.multi_gpu:
@@ -456,12 +534,12 @@ def main():
         )
         print(f"模型: {args.model_name or '默认'}")
 
-        # clip：传分组；其他编码器：平铺
-        inputs_for_extractor = groups if args.encoder == 'clip' else [t for g in groups for t in g]
+        # clip/conch：传分组；其他编码器：平铺
+        inputs_for_extractor = groups if args.encoder in ['clip', 'conch'] else [t for g in groups for t in g]
         embeddings = extractor.extract_features(inputs_for_extractor, args.batch_size)
 
-        # 如果是非 clip，并且做了平铺，需要在这里做“每类聚合均值”  这里感觉是有问题的
-        if args.encoder != 'clip':
+        # 如果是非 clip/conch，并且做了平铺，需要在这里做"每类聚合均值"
+        if args.encoder not in ['clip', 'conch']:
             # 计算每类有多少条文本（同义词 × 模板）
             counts = [len(g) for g in groups]
             cum = [0]

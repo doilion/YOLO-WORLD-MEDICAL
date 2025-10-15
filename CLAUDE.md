@@ -120,18 +120,19 @@ python tools/extract_text_features.py \
 
 ## 架构概览
 
-这是一个专门用于医学细胞检测的YOLO-World项目，支持25种医学细胞类型的识别。该项目结合了视觉和语言理解，支持开放词汇目标检测。架构组成：
+这是一个专门用于医学细胞检测的YOLO-World项目，支持24种医学细胞类型的识别。该项目结合了视觉和语言理解，支持开放词汇目标检测。架构组成：
 
 ### 核心组件
 
 1. **YOLOWorldDetector** (`yolo_world/models/detectors/yolo_world.py`):
    - 扩展YOLODetector的主检测器类
    - 处理图像和文本特征的多模态融合
-   - 支持训练和测试的不同类别数量（训练25类，测试可变）
+   - 支持训练和测试的不同类别数量（训练24类，测试可变）
    - 动态调整bbox_head的类别数，支持灵活的训练策略
 
 2. **多模态骨干网络** (`yolo_world/models/backbones/mm_backbone.py`):
-   - 结合图像骨干网络与文本编码器（支持CLIP、LLaMA、Qwen2、BERT、GPT2）
+   - 结合图像骨干网络与文本编码器（支持CLIP、LLaMA、Qwen2、BERT、GPT2、**Conch**）
+   - **ConchLanguageBackbone**: 专门的病理学视觉-语言模型 (110M参数，1.17M病理图像训练)
    - HuggingVisionBackbone: 集成HuggingFace预训练视觉模型
    - 支持LoRA适配器进行高效微调，显著减少参数量
    - 处理两种模态的特征提取和融合，包括预计算特征支持
@@ -154,10 +155,11 @@ python tools/extract_text_features.py \
 
 ### 关键特性
 
-- **医学细胞检测**: 专门针对25种医学细胞类型优化
+- **医学细胞检测**: 专门针对24种医学细胞类型优化
 - **开放词汇检测**: 基于文本提示检测物体
 - **多模态融合**: 结合视觉和语言特征
-- **多种文本编码器**: 支持CLIP、LLaMA-7B、Qwen2、BERT等文本编码器
+- **多种文本编码器**: 支持CLIP、LLaMA-7B、Qwen2、BERT、**Conch**(病理学专用)
+- **Conch集成**: 专门的病理学视觉-语言模型，适合医学细胞检测任务
 - **LoRA适配**: 支持高效参数微调
 - **预计算文本特征**: 显存减少2-4GB，训练速度提升20-30%
 - **重参数化**: 通过嵌入词汇支持高效推理
@@ -169,16 +171,17 @@ python tools/extract_text_features.py \
 
 - `configs/pretrain/`: 预训练配置
 - `configs/finetune_coco/`: COCO数据集微调
-- `configs/ours/`: 医学细胞检测的自定义配置
-- `configs/ours_test/`: 实验性配置和测试版本
+- `configs/ours/`: 医学细胞检测的自定义配置（主要配置）
+- **`configs/ours_test/`**: ⚠️ **重要：不要删除！** 实验性配置和测试版本，特意保留用于测试
+- **`configs/ours_new/`**: ⚠️ **重要：不要删除！** 新版配置，包含图像条件适配器等特性，特意保留
 - `configs/segmentation/`: 分割模型配置
 
 ### 主要配置文件:
 
 1. **`configs/ours/yolo_world_l.py`** (冻结文本编码器):
-   - 支持25种医学细胞类型检测
+   - 支持24种医学细胞类型检测
    - 冻结CLIP文本编码器参数，适用于快速微调
-   - 使用学习率2e-3，每GPU批次大小16
+   - 使用学习率5e-5，每GPU批次大小3
 
 2. **`configs/ours/yolo_world_l_with_text.py`** (训练文本编码器):
    - 训练CLIP文本编码器参数，获得更好的文本理解
@@ -202,16 +205,23 @@ python tools/extract_text_features.py \
    - 使用LoRA适配器进行高效参数微调
    - 大幅减少可训练参数数量
 
+7. **`configs/ours/yolo_world_l_with_conch.py`** (Conch病理学模型):
+   - 使用Conch (CONtrastive learning from Captions for Histopathology) 作为文本编码器
+   - 专门针对病理学图像优化的视觉-语言模型
+   - **需要Python 3.9环境**: 使用 `conda activate yolo-world-py39` 激活环境
+   - 训练命令: `./tools/dist_train.sh configs/ours/yolo_world_l_with_conch.py 8 --amp`
+
 ## 支持的医学细胞类型
 
-项目专门针对25种医学细胞类型进行优化：
+项目专门针对24种医学细胞类型进行优化：
 
-- **宫颈细胞**: normal, ascus, asch, lsil, hsil_scc_omn, dysbacteriosis_herpes_act, ec
-- **浆膜腔积液**: Serous effusion-Diseased cells, Serous effusion-Ovarian cancer, Serous effusion-Breast cancer, Serous effusion-adenocarcinoma
-- **甲状腺**: Thyroid gland-Suspicious for Malignancy, Thyroid gland-Malignant tumour, Thyroid gland-Papillary cancer
-- **尿液**: Urine-SHGUC, Urine-AUC, Urine-HGUC
-- **呼吸道**: respiratory tract-Diseased cells, respiratory tract-Small cell carcinoma, respiratory tract-Squamous cell cinoma, respiratory tract-adenocarcinoma, respiratory tract-Suspicious for Malignancy
-- **其他**: agc_adenocarcinoma_em, vaginalis, monilia
+- **宫颈细胞**: normal, ascus, asch, lsil, hsil_scc_omn, dysbacteriosis_herpes_act, ec, agc_adenocarcinoma_em (8类)
+- **浆膜腔积液**: Serous effusion-Diseased cells, Serous effusion-Ovarian cancer, Serous effusion-Breast cancer, Serous effusion-adenocarcinoma (4类)
+- **甲状腺**: Thyroid gland-Suspicious for Malignancy, Thyroid gland-Malignant tumour, Thyroid gland-Papillary cancer (3类)
+- **尿液**: Urine-SHGUC, Urine-AUC, Urine-HGUC (3类)
+- **呼吸道**: respiratory tract-Diseased cells, respiratory tract-Small cell carcinoma, respiratory tract-Squamous cell cinoma, respiratory tract-adenocarcinoma (4类)
+  - ⚠️ **注意**: "respiratory tract-Suspicious for Malignancy" 已从24类配置中移除
+- **其他**: vaginalis, monilia (2类)
 
 ## 数据管道
 
@@ -255,6 +265,7 @@ python tools/extract_text_features.py \
 
 ## 已知依赖
 
+### 主环境 (Python 3.8, conda env: yolo-world)
 - Python >= 3.8
 - PyTorch >= 1.11.0
 - CUDA >= 11.6
@@ -265,14 +276,27 @@ python tools/extract_text_features.py \
 - Transformers（用于文本处理，支持LLaMA）
 - OpenCV（用于图像处理）
 
+### Conch环境 (Python 3.9, conda env: yolo-world-py39)
+⚠️ **重要**: 使用Conch配置时必须使用Python 3.9环境
+- Python == 3.9.13
+- PyTorch == 2.0.1+cu117
+- transformers == 4.45.2
+- numpy < 2.0 (1.26.4)
+- conch-fork == 0.1.0
+- peft == 0.17.1
+
 ### 安装方式
 ```bash
-# 基本安装
+# 基本安装 (主环境)
 pip install torch wheel -q
 pip install -e .
 
 # 或使用requirements文件
 pip install -r requirements/basic_requirements.txt
+
+# Conch环境安装
+bash setup_py39_env.sh
+conda activate yolo-world-py39
 ```
 
 ## 文件结构说明
@@ -285,7 +309,33 @@ pip install -r requirements/basic_requirements.txt
 - `deploy/`: 部署和导出工具
 - `data/`: 医学细胞数据集和文本定义文件
 
+### ⚠️ 重要目录 - 不要删除
+
+以下目录包含重要的实验性配置和新特性，**特意保留，不要删除**：
+
+1. **`configs/ours_test/`** (10个测试配置)
+   - 实验性配置和测试版本
+   - 包含各种编码器和数据集组合的测试配置
+   - 用于快速验证新特性和参数组合
+
+2. **`configs/ours_new/`** (3个新版配置)
+   - 新版本的配置文件
+   - 包含图像条件适配器 (image conditioned adapter) 等新特性
+   - `yolo_world_l_img_conditioned.py` - 图像条件检测配置
+
+3. **`setup_py39_env.sh`**
+   - Python 3.9环境自动安装脚本
+   - 用于Conch模型集成，不要删除
+
 ## 最近改进和优化
+
+### Conch病理学模型集成 (最新)
+- **完整集成Conch模型**: 专门针对病理学图像的视觉-语言模型
+- **ConchLanguageBackbone类**: 实现了完整的Conch文本编码器支持
+- **Python 3.9环境**: 创建了独立的Python 3.9环境 (yolo-world-py39)
+- **修复了6个关键问题**: 包括tokenizer API、padding、tensor转换等
+- **配置文件**: `configs/ours/yolo_world_l_with_conch.py`
+- **已验证可用**: 训练成功运行，适合医学细胞检测任务
 
 ### 预计算文本特征支持
 - 新增统一特征提取工具 `tools/extract_text_features.py`
@@ -314,7 +364,7 @@ pip install -r requirements/basic_requirements.txt
 - 支持混合精度训练和梯度累积
 
 ### 训练策略改进
-- 动态类别数量支持（训练25类，测试可变）
+- 动态类别数量支持（训练24类，测试可变）
 - 文本编码器冻结/训练的灵活配置
 - 学习率调度和权重衰减优化
 
@@ -334,7 +384,9 @@ pip install -r requirements/basic_requirements.txt
 ### 文本编码器选择
 - **CLIP（冻结）**: 快速微调，内存占用高
 - **CLIP（训练）**: 更好文本理解，内存优化
+- **Conch**: 病理学专用，最适合医学细胞检测，需Python 3.9环境
 - **LLaMA-7B**: 最强语言能力，内存需求大
+- **Qwen2-0.5B**: 轻量级中文优化
 - **预计算特征**: 最低内存占用，训练最快
 
 ### 预计算特征问题排查
@@ -360,7 +412,8 @@ pip install -r requirements/basic_requirements.txt
 ## 关键设计决策
 
 ### 多编码器架构
-- **CLIP**: 默认选择，视觉-文本对齐效果好
+- **CLIP**: 默认选择，视觉-文本对齐效果好，通用性强
+- **Conch**: 病理学专用，110M参数，1.17M病理图像训练，最适合医学细胞检测
 - **LLaMA**: 中文理解更强，但内存需求大（建议batch_size=1）
 - **Qwen2**: 轻量级中文优化，平衡性能和资源
 - **预计算方式**: 完全静态加载，最优内存效率
@@ -368,4 +421,4 @@ pip install -r requirements/basic_requirements.txt
 ### 医学领域适配
 - **专用损失函数**: medical_losses.py包含医学检测特定损失
 - **增强适配器**: enhanced_medical_adapter.py针对医学图像特征增强
-- **类别动态性**: 支持训练时25类固定，推理时任意文本类别
+- **类别动态性**: 支持训练时24类固定，推理时任意文本类别
