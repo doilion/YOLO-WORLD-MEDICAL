@@ -40,6 +40,10 @@ test111/
 *.pt
 *.pth
 
+# Dataset directories
+data/coco/lvis/
+data/tiny_coco/
+
 # Allow feature embeddings (特征文件例外)
 !embeddings/**/*.pth
 !embeddings/**/*.pt

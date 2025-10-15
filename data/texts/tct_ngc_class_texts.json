@@ -1,0 +1,21 @@
+[
+  ["Serous effusion-Breast cancer"],
+  ["Serous effusion-Diseased cells"],
+  ["Serous effusion-Negative samples"],
+  ["Serous effusion-Ovarian cancer"],
+  ["Serous effusion-adenocarcinoma"],
+  ["Thyroid gland-Malignant tumour"],
+  ["Thyroid gland-Negative samples"],
+  ["Thyroid gland-Papillary cancer"],
+  ["Thyroid gland-Suspicious for Malignancy"],
+  ["Urine-AUC"],
+  ["Urine-HGUC"],
+  ["Urine-NILM"],
+  ["Urine-SHGUC"],
+  ["respiratory tract-Diseased cells"],
+  ["respiratory tract-Negative samples"],
+  ["respiratory tract-Small cell carcinoma"],
+  ["respiratory tract-Squamous cell cinoma"],
+  ["respiratory tract-adenocarcinoma"],
+  ["respiratory tract-Suspicious for Malignancy"]
+]
