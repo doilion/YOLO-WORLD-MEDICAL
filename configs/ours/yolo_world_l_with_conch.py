@@ -1,20 +1,4 @@
 # ========== 基础配置 ==========
-"""
-YOLO-World with Conch Text Encoder for Medical Cell Detection
-
-Conch (CONtrastive learning from Captions for Histopathology) 是专门为病理学图像设计的
-视觉-语言多模态模型。相比CLIP，Conch在医学/病理学领域有更好的文本-图像对齐能力。
-
-使用场景：
-- 医学细胞检测任务
-- 需要更强的医学术语理解
-- 病理学图像分析
-
-注意事项：
-1. 需要HuggingFace账号和token
-2. 需要安装: pip install conch-fork
-3. 仅用于学术研究（非商业用途）
-"""
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')

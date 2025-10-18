@@ -100,6 +100,26 @@ python tools/extract_text_features.py \
     --output embeddings/medical_features.pth \
     --encoder clip
 
+# 提取Conch文本特征（病理学专用，需Python 3.9）
+conda activate yolo-world-py39
+export HF_TOKEN='your_huggingface_token'
+python tools/extract_text_features.py \
+    --text-path data/texts/24_classes_name.json \
+    --output embeddings/conch_24_classes.pth \
+    --encoder conch \
+    --unified-negative
+
+# 为子数据集提取Conch特征（统一negative类别）
+mkdir -p embeddings/sub_datasets
+for dataset in tct thyroid urine serousy respiratory; do
+    python tools/extract_text_features.py \
+        --text-path data/texts/$dataset.json \
+        --output embeddings/sub_datasets/${dataset}_conch_unified.pth \
+        --encoder conch \
+        --unified-negative \
+        --device cuda:0
+done
+
 # 提取Qwen文本特征（中文优化）
 python tools/extract_text_features.py \
     --text-path data/texts/24_classes_name.json \
@@ -152,6 +172,8 @@ python tools/extract_text_features.py \
    - 完全静态的文本特征加载，无需动态计算
    - 显著降低显存占用和训练时间
    - 支持多种编码器的预计算特征
+   - **统一negative类别**: 支持将不同数据集的negative类别（normal、NILM、Negative samples）映射到统一的"normal"特征，确保训练和测试时语义一致
+   - **class_name_mapping**: 可选的运行时类别名映射机制
 
 ### 关键特性
 
@@ -339,9 +361,10 @@ conda activate yolo-world-py39
 
 ### 预计算文本特征支持
 - 新增统一特征提取工具 `tools/extract_text_features.py`
-- 支持多种编码器：CLIP、Qwen、LLaMA、BERT
+- 支持多种编码器：CLIP、Qwen、LLaMA、BERT、**Conch**（病理学专用）
 - 显存减少2-4GB（25%节省），训练速度提升20-30%
-- 配置文件：`configs/ours/yolo_world_l_static_features.py`
+- **统一negative特征** (`--unified-negative`): 所有negative类别（normal、NILM、Negative samples等）自动使用"normal"编码，确保训练和测试时语义一致
+- 配置文件：`configs/ours/yolo_world_l_static_features.py`、`configs/ours_test/yolo_world_l_precomputed_conch.py`
 
 ### LLaMA-7B文本编码器支持
 - 新增LLaMA-7B作为替代文本编码器
@@ -393,6 +416,10 @@ conda activate yolo-world-py39
 - **KeyError**: 检查类别文本一致性，重新提取特征
 - **显存未减少**: 确认使用了静态特征配置文件
 - **精度下降**: 验证特征提取时使用的编码器配置一致
+- **子数据集negative类别找不到**:
+  - 原因：子数据集的negative类别名称（如"Thyroid gland-Negative samples"）与训练时的"normal"不匹配
+  - 解决方案1（推荐）：提取特征时使用`--unified-negative`参数，所有negative类别自动映射到"normal"
+  - 解决方案2：在配置文件的text_model中添加`class_name_mapping`参数手动映射
 
 ## 训练工作流程
 
@@ -422,3 +449,8 @@ conda activate yolo-world-py39
 - **专用损失函数**: medical_losses.py包含医学检测特定损失
 - **增强适配器**: enhanced_medical_adapter.py针对医学图像特征增强
 - **类别动态性**: 支持训练时24类固定，推理时任意文本类别
+- **Negative类别统一**:
+  - 问题：不同数据集的negative类别名称不同（normal、Urine-NILM、Thyroid gland-Negative samples等），导致特征不一致
+  - 解决：提取特征时使用`--unified-negative`参数，所有negative类别统一用"normal"编码
+  - 效果：训练和测试时negative类别特征完全一致，避免误判
+  - 实现位置：`tools/extract_text_features.py` (第456-504行)

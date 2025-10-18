@@ -2399,9 +2399,11 @@ class ConchLanguageBackbone(BaseModule):
 
         # 使用Conch的专用API加载模型
         try:
+            # create_model_from_pretrained 第一个参数是model_cfg，第二个是checkpoint_path
+            # 正确的调用方式：model_cfg='conch_ViT-B-16', checkpoint_path='hf_hub:...'
             self.model, self.preprocess = create_model_from_pretrained(
-                model_name,
-                "hf_hub:MahmoodLab/conch",
+                model_cfg=model_name,  # 'conch_ViT-B-16'
+                checkpoint_path="hf_hub:MahmoodLab/conch",
                 hf_auth_token=hf_auth_token
             )
             # 获取tokenizer（不需要参数）

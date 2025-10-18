@@ -378,8 +378,8 @@ def main():
     parser.add_argument('--encoder', type=str, default='clip',
                         choices=['clip', 'conch', 'llama', 'qwen', 'bert', 'sentence-transformer'],
                         help='编码器类型（clip/conch 支持多模板分组；其他编码器按平铺处理）')
-    parser.add_argument('--model-name', type=str, default='openai/clip-vit-base-patch32',
-                        help='具体的模型名称或路径（务必选择与目标维度一致的文本模型）')
+    parser.add_argument('--model-name', type=str, default=None,
+                        help='具体的模型名称或路径（如不指定则使用编码器默认值）')
     parser.add_argument('--hf-token', type=str, default=None,
                         help='HuggingFace token（Conch编码器必需）')
     parser.add_argument('--prompt-format', type=str,
@@ -396,7 +396,22 @@ def main():
                         help='是否将每类的同义词/别名也映射到同一向量（与主名称共享向量）')
     parser.add_argument('--allow-dim-adjust', default=False, action='store_true',
                         help='仅在万不得已时允许维度投影（不推荐，默认禁用）')
+    parser.add_argument('--unified-negative', default=False, action='store_true',
+                        help='统一所有negative类别的特征（使用"normal"编码）')
     args = parser.parse_args()
+
+    # 根据encoder类型设置model_name的默认值
+    if args.model_name is None:
+        encoder_defaults = {
+            'clip': 'openai/clip-vit-base-patch32',
+            'conch': 'conch_ViT-B-16',
+            'llama': 'meta-llama/Llama-2-7b-hf',
+            'qwen': 'Qwen/Qwen2-0.5B',
+            'bert': 'bert-base-uncased',
+            'sentence-transformer': 'sentence-transformers/all-MiniLM-L6-v2'
+        }
+        args.model_name = encoder_defaults.get(args.encoder, 'openai/clip-vit-base-patch32')
+        print(f"使用编码器默认模型: {args.model_name}")
 
     print(f"\n=== 使用 {args.encoder.upper()} 编码器提取文本特征 ===")
 
@@ -438,6 +453,23 @@ def main():
     num_classes = len(class_texts)
     print(f"\n加载了 {num_classes} 个类别")
 
+    # 定义negative类别映射（如果启用--unified-negative）
+    NEGATIVE_CLASS_MAPPING = {
+        "normal": "normal",
+        "Thyroid gland-Negative samples": "normal",
+        "Urine-NILM": "normal",
+        "Serous effusion-Negative samples": "normal",
+        "respiratory tract-Negative samples": "normal"
+    }
+
+    if args.unified_negative:
+        print("\n🔄 启用统一negative特征模式")
+        print("   所有negative类别将使用'normal'编码，保证与训练时语义一致")
+        negative_in_data = [cls[0] for cls in class_texts if cls[0] in NEGATIVE_CLASS_MAPPING]
+        if negative_in_data:
+            print(f"   发现negative类别: {negative_in_data}")
+            print(f"   → 统一使用文本: 'normal'")
+
     # 3) 组装 prompt 分组（同义词 × 多模板）
     templates = [t.strip() for t in args.prompt_format.split('|') if t.strip()]
     if len(templates) == 0:
@@ -445,13 +477,26 @@ def main():
     groups = []
     for texts_per_class in class_texts:
         prompts = []
-        for raw in texts_per_class:
+        class_name = texts_per_class[0]  # 主类别名
+
+        # 检查是否是negative类别，如果是且启用统一模式，则使用"normal"
+        if args.unified_negative and class_name in NEGATIVE_CLASS_MAPPING:
+            unified_text = NEGATIVE_CLASS_MAPPING[class_name]
             for tpl in templates:
                 try:
-                    prompts.append(tpl.format(raw))
+                    prompts.append(tpl.format(unified_text))
                 except Exception:
-                    # 非法花括号等情况兜底
-                    prompts.append(tpl.replace("{}", str(raw)))
+                    prompts.append(tpl.replace("{}", str(unified_text)))
+        else:
+            # 非negative类别，正常处理
+            for raw in texts_per_class:
+                for tpl in templates:
+                    try:
+                        prompts.append(tpl.format(raw))
+                    except Exception:
+                        # 非法花括号等情况兜底
+                        prompts.append(tpl.replace("{}", str(raw)))
+
         if len(prompts) == 0:
             prompts = ['']  # 极端兜底
         groups.append(prompts)

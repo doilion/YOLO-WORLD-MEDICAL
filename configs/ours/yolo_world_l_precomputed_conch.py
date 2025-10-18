@@ -45,9 +45,9 @@ save_epoch_intervals = 1
 text_channels = 512  # Conch输出512维特征
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 5e-5
+base_lr = 2e-4
 weight_decay = 0.05
-train_batch_size_per_gpu = 8  # 可以增加batch size，因为显存更充足
+train_batch_size_per_gpu = 12  # 可以增加batch size，因为显存更充足
 
 # ========== 预训练权重 ==========
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -104,9 +104,9 @@ model = dict(
         # 使用预计算的Conch文本特征（不加载Conch模型）
         text_model=dict(
             type='PrecomputedLanguageBackbone',
-            embed_dims=512,
-            embed_path='embeddings/conch_24_classes.pth',  # 预提取的Conch特征
-            use_checkpoint=False
+            text_embed_path='embeddings/conch_24_classes_base.pth',  # 预提取的Conch特征
+            test_embed_path=None,
+            default_class_index=0
         )),
     neck=dict(type='YOLOWorldDualPAFPN',
               guide_channels=text_channels,
@@ -289,7 +289,7 @@ val_evaluator = dict(
     proposal_nums=(100, 1, 10),
     ann_file='/root/datasets/all_5/test.json',
     exclude_class_id='normal',
-    classwise=True,
+    classwise=False,
     replace_with_second_best=False,
     metric='bbox'
 )
