@@ -1431,14 +1431,16 @@ class PseudoLanguageBackbone(BaseModule):
 @MODELS.register_module()
 class MultiModalYOLOBackbone(BaseModule):
     """多模态YOLO骨干网络
-    
+
     同时处理图像和文本两种模态，支持图像条件的文本编码。
-    
+
     Args:
         image_model (ConfigType): 图像模型配置
         text_model (ConfigType): 文本模型配置
         frozen_stages (int): 冻结的阶段数
         with_text_model (bool): 是否使用文本模型
+        use_savpe (bool): 是否使用SAVPE视觉提示编码器 (默认False)
+        savpe_config (dict): SAVPE编码器配置 (默认None)
         init_cfg (OptMultiConfig): 初始化配置
     """
 
@@ -1447,14 +1449,43 @@ class MultiModalYOLOBackbone(BaseModule):
                  text_model: ConfigType,
                  frozen_stages: int = -1,
                  with_text_model: bool = True,
+                 use_savpe: bool = False,
+                 savpe_config: dict = None,
                  init_cfg: OptMultiConfig = None) -> None:
         super().__init__(init_cfg)
         self.with_text_model = with_text_model
+        self.use_savpe = use_savpe
+
+        # 构建图像骨干网络
         self.image_model = MODELS.build(image_model)
+
+        # 构建文本模型
         if self.with_text_model:
             self.text_model = MODELS.build(text_model)
         else:
             self.text_model = None
+
+        # 构建SAVPE编码器
+        self.savpe_encoder = None
+        if self.use_savpe:
+            from yolo_world.models.layers.savpe_encoder import SAVPEEncoder
+
+            # 默认配置: P3, P4, P5通道数和输出维度
+            default_savpe_config = {
+                'in_channels': [256, 512, 512],  # P3, P4, P5
+                'embed_dims': 512,
+                'num_groups': 16,
+                'output_stride': 8
+            }
+
+            # 合并用户配置
+            if savpe_config is not None:
+                default_savpe_config.update(savpe_config)
+
+            # 创建SAVPE编码器
+            self.savpe_encoder = SAVPEEncoder(**default_savpe_config)
+            print(f"SAVPE Encoder已启用: {default_savpe_config}")
+
         self.frozen_stages = frozen_stages
         self._freeze_stages()
 
@@ -1474,53 +1505,78 @@ class MultiModalYOLOBackbone(BaseModule):
         super().train(mode)
         self._freeze_stages()
     
-    def extract_global_feature(self, img_feats: Tuple[Tensor]) -> Tensor:
+    def extract_global_feature(self, img_feats: Tuple[Tensor]):
         """从多尺度特征提取全局特征
-        
-        用于图像条件的文本编码。对P5（最高层语义特征）进行全局平均池化。
-        
+
+        支持两种模式:
+        1. 传统GAP模式 (use_savpe=False): 返回单个全局特征
+        2. SAVPE模式 (use_savpe=True): 返回visual_condition和visual_guidance
+
         Args:
             img_feats: (P3, P4, P5) 多尺度特征
                 P3: [B, 256, H/8, W/8]
                 P4: [B, 512, H/16, W/16]
                 P5: [B, 512, H/32, W/32]
-        
+
         Returns:
-            global_feat: [B, 512] 全局图像特征
+            如果use_savpe=False:
+                global_feat: [B, 512] 全局图像特征
+            如果use_savpe=True:
+                visual_condition: [B, 512] 视觉条件向量 (引导文本聚合)
+                visual_guidance: [B, 512, H/8, W/8] 视觉引导特征 (增强backbone)
         """
-        # 对P5做全局平均池化
-        p5 = img_feats[2]  # [B, 512, H/32, W/32]
-        global_feat = F.adaptive_avg_pool2d(p5, 1).squeeze(-1).squeeze(-1)  # [B, 512]
-        return global_feat
+        if self.use_savpe and self.savpe_encoder is not None:
+            # 使用SAVPE编码器提取双输出
+            visual_condition, visual_guidance = self.savpe_encoder(img_feats)
+            return visual_condition, visual_guidance
+        else:
+            # 传统GAP方法: 对P5做全局平均池化
+            p5 = img_feats[2]  # [B, 512, H/32, W/32]
+            global_feat = F.adaptive_avg_pool2d(p5, 1).squeeze(-1).squeeze(-1)  # [B, 512]
+            return global_feat
 
     def forward(self, image: Tensor,
-                text: List[List[str]]) -> Tuple[Tuple[Tensor], Tensor]:
+                text: List[List[str]]):
         """前向传播
-        
+
         Args:
             image: 输入图像 [B, 3, H, W]
             text: 文本描述 [B, num_classes]，每个元素可能是列表
-        
+
         Returns:
             img_feats: 多尺度图像特征 (P3, P4, P5)
             txt_feats: 文本特征 [B, num_classes, text_channels]
+            visual_guidance: 视觉引导特征 [B, 512, H/8, W/8] (仅use_savpe=True时)
+                           或 None (use_savpe=False时)
         """
         # 提取多尺度图像特征
         img_feats = self.image_model(image)  # (P3, P4, P5)
         # 0: [B, 256, 80, 80] 1: [B, 512, 40, 40] 2: [B, 512, 20, 20]
-        
+
+        visual_guidance = None
+
         if text is not None and self.with_text_model:
-            # 检查文本模型是否支持图像条件（有adapter属性）
-            if hasattr(self.text_model, 'adapter'):
+            # 检查文本模型是否支持图像条件（有adapter或aggregator属性）
+            if hasattr(self.text_model, 'adapter') or hasattr(self.text_model, 'aggregator'):
                 # 提取全局特征用于条件文本编码
-                global_feat = self.extract_global_feature(img_feats)
-                txt_feats = self.text_model(text, img_global_feat=global_feat)
+                global_feat_result = self.extract_global_feature(img_feats)
+
+                # 处理两种返回情况
+                if self.use_savpe and isinstance(global_feat_result, tuple):
+                    # SAVPE模式: (visual_condition, visual_guidance)
+                    visual_condition, visual_guidance = global_feat_result
+                    txt_feats = self.text_model(text, img_global_feat=visual_condition)
+                else:
+                    # 传统GAP模式: global_feat
+                    global_feat = global_feat_result
+                    txt_feats = self.text_model(text, img_global_feat=global_feat)
             else:
                 # 标准文本编码（不使用图像条件）
                 txt_feats = self.text_model(text)
-            return img_feats, txt_feats
+
+            return img_feats, txt_feats, visual_guidance
         else:
-            return img_feats, None
+            return img_feats, None, visual_guidance
 
     def forward_text(self, text: List[List[str]]) -> Tensor:
         assert self.with_text_model, "forward_text() requires a text model"
