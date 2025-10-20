@@ -99,13 +99,15 @@ class SparsemaxTextAggregation(BaseModule):
             nn.init.xavier_uniform_(self.visual_proj.weight, gain=0.1)
             nn.init.zeros_(self.visual_proj.bias)
 
-    def forward(self, text_embeds, visual_condition):
+    def forward(self, text_embeds, visual_condition, mask=None):
         """
         前向传播
 
         Args:
             text_embeds (Tensor): [B, num_classes, num_descs, D] 文本描述嵌入
             visual_condition (Tensor): [B, D] 视觉条件向量
+            mask (Tensor, optional): [B, num_classes, num_descs] 有效描述掩码
+                                    1表示有效描述，0表示padding，默认None（全部有效）
 
         Returns:
             aggregated (Tensor): [B, num_classes, D] 聚合后的文本特征
@@ -155,6 +157,16 @@ class SparsemaxTextAggregation(BaseModule):
 
         # 温度缩放 (控制分布锐利度)
         similarities = similarities / max(self.temperature, 1e-6)
+
+        # ========== Step 3.5: 应用掩码 (如果提供) ==========
+        if mask is not None:
+            # 验证mask维度
+            assert mask.shape == (B, num_classes, num_descs), (
+                f"mask维度不匹配: 期望 [{B}, {num_classes}, {num_descs}]，"
+                f"得到 {mask.shape}"
+            )
+            # 将padding位置的相似度设为-inf，使其在Sparsemax后权重为0
+            similarities = similarities.masked_fill(mask == 0, float('-inf'))
 
         # ========== Step 4: Sparsemax产生稀疏权重 ==========
         # 在num_descs维度上应用sparsemax (每个类别独立)
@@ -264,8 +276,14 @@ class Entmax15TextAggregation(BaseModule):
             nn.init.xavier_uniform_(self.visual_proj.weight, gain=0.1)
             nn.init.zeros_(self.visual_proj.bias)
 
-    def forward(self, text_embeds, visual_condition):
-        """前向传播 (逻辑与Sparsemax版本相同，仅激活函数不同)"""
+    def forward(self, text_embeds, visual_condition, mask=None):
+        """前向传播 (逻辑与Sparsemax版本相同，仅激活函数不同)
+
+        Args:
+            text_embeds (Tensor): [B, num_classes, num_descs, D]
+            visual_condition (Tensor): [B, D]
+            mask (Tensor, optional): [B, num_classes, num_descs] 有效描述掩码
+        """
         assert text_embeds.dim() == 4
         assert visual_condition.dim() == 2
 
@@ -287,6 +305,11 @@ class Entmax15TextAggregation(BaseModule):
         # 计算相似度
         similarities = torch.einsum('bnkd,bnd->bnk', text_proj, visual_expanded)
         similarities = similarities / max(self.temperature, 1e-6)
+
+        # 应用掩码
+        if mask is not None:
+            assert mask.shape == (B, num_classes, num_descs)
+            similarities = similarities.masked_fill(mask == 0, float('-inf'))
 
         # 🔥 使用entmax15替代sparsemax
         similarities_flat = similarities.reshape(B * num_classes, num_descs)
@@ -352,8 +375,14 @@ class SoftmaxTextAggregation(BaseModule):
             nn.init.xavier_uniform_(self.visual_proj.weight, gain=0.1)
             nn.init.zeros_(self.visual_proj.bias)
 
-    def forward(self, text_embeds, visual_condition):
-        """前向传播 (使用标准Softmax)"""
+    def forward(self, text_embeds, visual_condition, mask=None):
+        """前向传播 (使用标准Softmax)
+
+        Args:
+            text_embeds (Tensor): [B, num_classes, num_descs, D]
+            visual_condition (Tensor): [B, D]
+            mask (Tensor, optional): [B, num_classes, num_descs] 有效描述掩码
+        """
         assert text_embeds.dim() == 4
         assert visual_condition.dim() == 2
 
@@ -373,6 +402,11 @@ class SoftmaxTextAggregation(BaseModule):
         # 计算相似度
         similarities = torch.einsum('bnkd,bnd->bnk', text_proj, visual_expanded)
         similarities = similarities / max(self.temperature, 1e-6)
+
+        # 应用掩码
+        if mask is not None:
+            assert mask.shape == (B, num_classes, num_descs)
+            similarities = similarities.masked_fill(mask == 0, float('-inf'))
 
         # 🔥 使用标准Softmax (无稀疏性)
         weights = F.softmax(similarities, dim=-1)
