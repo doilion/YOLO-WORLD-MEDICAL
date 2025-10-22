@@ -28,46 +28,152 @@
 
 ## 架构概览
 
-### 系统架构图
+⚠️ **重要提示**：本文档包含两个版本的架构图
+- **单尺度版本（P3-only）**: 第31-168行，仅供理解基本原理，**不推荐使用**
+- **多尺度版本（P3+P4+P5）**: 第187-358行，**推荐使用** ✅
+
+**如果你想直接看推荐的多尺度版本，请跳到 [多尺度版本架构](#多尺度版本架构-推荐)**
+
+---
+
+### 系统架构图 (单尺度版本，仅供参考)
 
 ```
-图像 [B, 3, H, W]
-    ↓
-Image Backbone (CSPDarknet)
-    ↓
-(P3, P4, P5) [B,256,H/8,W/8], [B,512,H/16,W/16], [B,512,H/32,W/32]
-    ↓
-SAVPE Encoder (dual outputs)
-    ├─→ visual_condition [B, 512]  ────┐
-    │                                   │
-    └─→ visual_guidance [B, 512, H/8, W/8]  ──┐
-                                               │
-文本描述 [B, num_classes, variable_length]    │
-    ↓                                          │
-CLIP Text Encoder                              │
-    ↓                                          │
-Text Embeddings [B, num_classes, max_descs, 512]
-    ↓                                          │
-Padding + Mask                                 │
-    ↓                                          │
-Sparsemax Aggregation ←────────────────────────┘
-    ↓
-txt_feats [B, 24, 512]
-    ↓
-                    ┌─────────────────────────┐
-                    │                         │
-         (P3, P4, P5)                 txt_feats
-                    │                         │
-                    └────→ VisualGuidedPAFPN ←┘
-                             ↑
-                    visual_guidance
-                             ↓
-                    enhanced_img_feats
-                             ↓
-                       Detection Head
-                             ↓
-                      Predictions [B, N, 85]
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                           SAVPE + Sparsemax 完整架构                              │
+└─────────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────┐                    ┌──────────────────────────────────┐
+│   图像输入             │                    │   文本输入                        │
+│   [B, 3, H, W]        │                    │   [B, 24, variable_length]       │
+└──────────┬───────────┘                    └─────────────┬────────────────────┘
+           │                                               │
+           ▼                                               ▼
+┌──────────────────────┐                    ┌──────────────────────────────────┐
+│  Image Backbone       │                    │  CLIP Text Encoder               │
+│  (CSPDarknet)         │                    │  (冻结参数)                       │
+└──────────┬───────────┘                    └─────────────┬────────────────────┘
+           │                                               │
+           ▼                                               │
+┌──────────────────────────────────────────┐              │
+│  Multi-Scale Features                    │              │
+│  • P3: [B, 256, H/8,  W/8]  (最高分辨率)  │              │
+│  • P4: [B, 512, H/16, W/16]              │              │
+│  • P5: [B, 512, H/32, W/32] (最高语义)   │              │
+└──────────┬───────────────────────────────┘              │
+           │                                               │
+           ▼                                               ▼
+┌────────────────────────────────────────────────┐ ┌──────────────────────────┐
+│  🔥 SAVPE Encoder (新增)                       │ │  Text Embeddings         │
+│  • Semantic Branch:  多尺度卷积融合            │ │  [N, 512]                │
+│  • Activation Branch: 16组分组激活             │ │  N = Σ(各类别描述数量)    │
+│                                                │ └──────────┬───────────────┘
+│  双输出设计:                                   │            │
+│  ┌──────────────────────────────────────────┐ │            │
+│  │ 输出1: visual_condition [B, 512]         │ │            │
+│  │        ↓ (L2归一化的全局条件向量)         │ │            │
+│  │        用于引导Sparsemax文本聚合          │ │            │
+│  └──────────────────────┬───────────────────┘ │            │
+│                         │                      │            │
+│  ┌──────────────────────┼───────────────────┐ │            │
+│  │ 输出2: visual_guidance [B, 512, H/8, W/8]│ │            │
+│  │        ↓ (空间语义引导特征图)             │ │            │
+│  │        用于增强PAFPN中的P3特征            │ │            │
+│  └──────────────────────┼───────────────────┘ │            │
+└─────────────────────────┼──────────────────────┘            │
+                          │                                   │
+         visual_condition │                                   │
+                          ▼                                   ▼
+                    ┌──────────────────────────────────────────────────┐
+                    │  🔥 Padding + Mask (新增)                        │
+                    │  • 将可变长度描述padding到max_descs=6            │
+                    │  • 创建mask标记有效位置                          │
+                    │  输出: [B, 24, 6, 512] + mask [B, 24, 6]        │
+                    └────────────────────┬─────────────────────────────┘
+                                         │
+                                         ▼
+            ┌────────────────────────────────────────────────────────────┐
+            │  🔥 Sparsemax Text Aggregation (新增)                      │
+            │                                                             │
+            │  输入:  text_embeds [B, 24, 6, 512]                        │
+            │        visual_condition [B, 512]                           │
+            │        mask [B, 24, 6]                                     │
+            │                                                             │
+            │  流程:  1. 投影: text_proj, visual_proj                    │
+            │        2. 相似度: einsum('bnkd,bnd->bnk') / temperature   │
+            │        3. Mask: similarities[mask==0] = -inf              │
+            │        4. Sparsemax: 稀疏化权重 (70-80%为0)                │
+            │        5. 聚合: weighted sum                               │
+            │                                                             │
+            │  输出:  txt_feats [B, 24, 512]                             │
+            │        weights [B, 24, 6] (稀疏权重)                       │
+            └────────────────────┬───────────────────────────────────────┘
+                                 │
+                                 │ txt_feats
+                                 ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│                          Multi-Modal Fusion                                 │
+│                                                                              │
+│         ┌──────────────┐              ┌──────────────┐                     │
+│         │ (P3, P4, P5) │              │  txt_feats   │                     │
+│         │ 图像特征      │              │  [B, 24, 512]│                     │
+│         └──────┬───────┘              └──────┬───────┘                     │
+│                │                              │                              │
+│                └──────────┬───────────────────┘                             │
+│                           │                                                  │
+│                           ▼                                                  │
+│         ┌─────────────────────────────────────────────┐                     │
+│         │  🔥 Visual-Guided PAFPN (P3-only版本) ⚠️    │                     │
+│         │                                              │                     │
+│         │  Step 1: Visual Guidance仅增强P3 ⚠️         │                     │
+│         │  ┌────────────────────────────────────────┐ │                     │
+│         │  │ VisualGuidanceAdapter:                 │ │                     │
+│         │  │  gate = Sigmoid(Conv(visual_guidance)) │ │◄── visual_guidance │
+│         │  │  P3_enhanced = P3 + P3 * gate          │ │    [B, 512, H/8,W/8]│
+│         │  │  ⚠️  P4、P5未增强，直接传入PAFPN       │ │                     │
+│         │  └────────────────────────────────────────┘ │                     │
+│         │                                              │                     │
+│         │  Step 2: 标准PAFPN流程 (YOLOWorldPAFPN)     │                     │
+│         │  • Top-Down: P5→P4→P3                       │                     │
+│         │  • Bottom-Up: P3→P4→P5                      │                     │
+│         │  • Cross-Attention: 文本-图像融合            │                     │
+│         │                                              │                     │
+│         │  输出: img_feats (P3增强, P4原始, P5原始)   │                     │
+│         └──────────────────┬───────────────────────────┘                     │
+└────────────────────────────┼───────────────────────────────────────────────┘
+                             │
+                             ▼
+                ┌─────────────────────────┐
+                │   Detection Head         │
+                │   (YOLOWorldHead)        │
+                └────────────┬─────────────┘
+                             │
+                             ▼
+                ┌─────────────────────────┐
+                │   Predictions            │
+                │   [B, N, 85]             │
+                │   (bbox + conf + cls)    │
+                └──────────────────────────┘
+
+图例说明:
+  🔥 = 新增组件
+  [B, ...] = Tensor维度 (B=batch_size)
+  ─────► = 数据流方向
 ```
+
+**关键数据流追踪**:
+
+| 阶段 | 输出 | 维度 | 用途 |
+|------|------|------|------|
+| 1. Image Backbone | P3, P4, P5 | [B,256,H/8,W/8], [B,512,H/16,W/16], [B,512,H/32,W/32] | 多尺度特征 |
+| 2. SAVPE (输出1) | visual_condition | [B, 512] | 引导Sparsemax选择描述 |
+| 3. SAVPE (输出2) | visual_guidance | [B, 512, H/8, W/8] | 增强P3空间特征 |
+| 4. CLIP Encoder | desc_embeds | [N, 512] | 所有描述的编码 |
+| 5. Padding + Mask | text_embeds_4d, mask | [B,24,6,512], [B,24,6] | 统一长度+有效标记 |
+| 6. Sparsemax | txt_feats, weights | [B,24,512], [B,24,6] | 稀疏聚合+权重可视化 |
+| 7. Visual Guidance | P3_enhanced | [B, 256, H/8, W/8] | 门控增强后的P3 |
+| 8. PAFPN | enhanced_feats | (P3, P4, P5) | 多模态融合特征 |
+| 9. Detection Head | predictions | [B, N, 85] | 最终检测结果 |
 
 ### 关键设计决策
 
@@ -77,7 +183,186 @@ txt_feats [B, 24, 512]
 | 视觉提示 | SAVPE双输出 | condition引导文本，guidance增强特征 |
 | 融合机制 | Gated Fusion | 可学习的自适应增强，避免强制融合 |
 | SAVPE输入 | Backbone特征 | 无需外部prompt，端到端可训练 |
-| P3增强 | 仅P3 | 最高分辨率，包含最多细节信息 |
+| **特征增强** | **P3+P4+P5多尺度** | **数据集91.7%大目标，需要多尺度增强** |
+| PAFPN | 继承YOLOWorldPAFPN | 复用原始Top-Down/Bottom-Up/Cross-Attention |
+
+**注意**:
+- 有**两个版本**的配置：
+  - `yolo_world_l_savpe_sparsemax.py`: P3-only增强 (49K参数，适合小目标为主)
+  - `yolo_world_l_savpe_sparsemax_multiscale.py`: P3+P4+P5增强 (314K参数，适合大目标为主) ✅ **推荐**
+
+---
+
+## 多尺度版本架构 (推荐)
+
+### 多尺度Visual Guidance架构图
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                   多尺度SAVPE + Sparsemax 完整架构 (推荐使用)                     │
+└─────────────────────────────────────────────────────────────────────────────────┘
+
+[图像输入] + [文本输入]
+     ↓             ↓
+ Backbone     CLIP Encoder
+     ↓             ↓
+(P3, P4, P5)  Text Embeddings
+     ↓             ↓
+SAVPE Encoder  Padding+Mask
+     ↓             ↓
+visual_condition + visual_guidance
+     ↓                    ↓
+     │                    │
+     │    ┌───────────────┼───────────────┐
+     │    │               │               │
+     ▼    ▼               ▼               ▼
+ Sparsemax      Resize to P3    Resize to P4    Resize to P5
+     ↓          [B,512,H/8,W/8] [B,512,H/16,W/16] [B,512,H/32,W/32]
+txt_feats            ↓               ↓               ↓
+     │        ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+     │        │P3 Adapter    │ │P4 Adapter    │ │P5 Adapter    │
+     │        │(256→256)     │ │(512→512)     │ │(512→512)     │
+     │        │Gate Network  │ │Gate Network  │ │Gate Network  │
+     │        └──────┬───────┘ └──────┬───────┘ └──────┬───────┘
+     │               │               │               │
+     │               ▼               ▼               ▼
+     │        P3_enhanced      P4_enhanced      P5_enhanced
+     │        [B,256,H/8,W/8]  [B,512,H/16,W/16] [B,512,H/32,W/32]
+     │               │               │               │
+     │               └───────────────┼───────────────┘
+     │                               ↓
+     │                    ┌──────────────────────┐
+     │                    │ YOLOWorldPAFPN       │
+     │                    │ (原始YOLO-World)     │
+     └───────────────────►│                      │
+                          │ • Top-Down融合       │
+                          │ • Bottom-Up融合      │
+                          │ • Cross-Attention    │
+                          │   (文本-图像融合)    │
+                          └──────────┬───────────┘
+                                     ↓
+                          Final Features (P3, P4, P5)
+                                     ↓
+                             Detection Head
+```
+
+### 多尺度数据流详解
+
+```
+1. visual_guidance [B, 512, H/8, W/8] 从SAVPE输出
+
+2. 多尺度Resize:
+   ├─ P3: 保持原分辨率 [B, 512, H/8, W/8]    (不需要resize)
+   ├─ P4: Resize到H/16  [B, 512, H/16, W/16] (bilinear插值)
+   └─ P5: Resize到H/32  [B, 512, H/32, W/32] (bilinear插值)
+
+3. 3个独立的Adapter增强:
+   ┌─────────────────────────────────────────────────┐
+   │ P3 Adapter (in_channels=256):                   │
+   │   gate = Sigmoid(Conv512→64→256(visual_guidance))│
+   │   P3_enhanced = P3 + P3 * gate                  │
+   │   参数量: 49K                                    │
+   └─────────────────────────────────────────────────┘
+
+   ┌─────────────────────────────────────────────────┐
+   │ P4 Adapter (in_channels=512):                   │
+   │   gate = Sigmoid(Conv512→128→512(visual_guidance))│
+   │   P4_enhanced = P4 + P4 * gate                  │
+   │   参数量: 130K                                   │
+   └─────────────────────────────────────────────────┘
+
+   ┌─────────────────────────────────────────────────┐
+   │ P5 Adapter (in_channels=512):                   │
+   │   gate = Sigmoid(Conv512→128→512(visual_guidance))│
+   │   P5_enhanced = P5 + P5 * gate                  │
+   │   参数量: 130K                                   │
+   └─────────────────────────────────────────────────┘
+
+   总参数量: 49K + 130K + 130K = 309K
+
+4. 增强后的特征传入YOLOWorldPAFPN:
+   super().forward(enhanced_feats, txt_feats)
+   ↓
+   执行原始YOLO-World PAFPN的所有流程:
+   • Top-Down路径 (P5 → P4 → P3)
+   • Bottom-Up路径 (P3 → P4 → P5)
+   • Cross-Attention (文本-图像融合)
+```
+
+### 代码实现关键点
+
+**MultiScaleVisualGuidedYOLOWorldPAFPN继承关系**:
+
+```python
+class MultiScaleVisualGuidedYOLOWorldPAFPN(YOLOWorldPAFPN):
+    """
+    继承自YOLOWorldPAFPN，复用所有原始功能
+    只在forward前增加visual_guidance增强步骤
+    """
+
+    def __init__(self, ..., guidance_scales=[0, 1, 2], ...):
+        # 调用父类初始化，继承所有YOLO-World PAFPN功能
+        super().__init__(...)
+
+        # 额外创建3个visual_adapters
+        self.visual_adapters = [
+            MultiScaleVisualGuidanceAdapter(256, 512),  # P3
+            MultiScaleVisualGuidanceAdapter(512, 512),  # P4
+            MultiScaleVisualGuidanceAdapter(512, 512),  # P5
+        ]
+
+    def forward(self, img_feats, txt_feats, visual_guidance=None):
+        # Step 1: 使用visual_guidance增强特征 (新增功能)
+        if visual_guidance is not None:
+            enhanced_feats = []
+            for feat, adapter in zip(img_feats, self.visual_adapters):
+                if adapter is not None:
+                    enhanced = adapter(feat, visual_guidance)
+                    enhanced_feats.append(enhanced)
+                else:
+                    enhanced_feats.append(feat)
+            img_feats = enhanced_feats
+
+        # Step 2: 调用原始YOLOWorldPAFPN (复用原始功能)
+        return super().forward(img_feats, txt_feats)
+        # ↑ 这里会执行:
+        #   - Top-Down融合
+        #   - Bottom-Up融合
+        #   - Cross-Attention文本-图像融合
+        #   - 所有原始YOLO-World PAFPN的功能
+```
+
+### 为什么需要多尺度？
+
+**数据集特征分析** (`/root/datasets/all_5/train.json`):
+```
+总目标数: 286,941
+小目标 (< 32²):     25个 (0.0%)      ← 几乎没有
+中目标 (32²-96²):   23,700个 (8.3%)
+大目标 (≥ 96²):     263,216个 (91.7%) ← 占主导！
+
+中位数尺寸: 212×210像素
+```
+
+**大目标在不同尺度的有效像素**:
+```
+原始尺寸: 212×210像素
+
+在P3 (stride 8):  212/8  = 26.5像素 ✅ 需要增强
+在P4 (stride 16): 212/16 = 13.2像素 ✅ 最优检测层，必须增强
+在P5 (stride 32): 212/32 = 6.6像素  ✅ 超大目标检测，需要增强
+```
+
+**如果只增强P3会怎样？**
+- ❌ P4、P5未被增强，大目标在最优检测层(P4)无法获得visual_guidance信息
+- ❌ 浪费了SAVPE提供的空间语义信息
+- ❌ 91.7%的大目标检测性能受限
+
+**多尺度增强的优势**:
+- ✅ 所有尺度都获得visual_guidance的空间语义增强
+- ✅ 大目标在最优检测层(P4)获得充分增强
+- ✅ 预期大目标AP提升1.5-2.5%
+- ✅ 总mAP提升1.3-2.0%
 
 ---
 

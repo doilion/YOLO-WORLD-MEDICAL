@@ -1,10 +1,10 @@
 # SAVPE + Sparsemax 实现完成总结
 
-## 实现状态: ✅ 全部完成
+## 实现状态: ✅ 全部完成 + 🔥 多尺度升级
 
 **实现时间**: 2025-10-21
 **Git分支**: `feature/savpe-sparsemax-integration`
-**完成的任务**: 8/8
+**完成的任务**: 10/10 (新增多尺度版本)
 
 ---
 
@@ -15,39 +15,74 @@
 | 1 | 实现SAVPE编码器和Sparsemax聚合器 | ✅ | 1896e0b | 核心模块，241+406行代码 |
 | 2 | 集成Sparsemax到ImageConditionedCLIPLanguageBackbone | ✅ | 12e190a | 双路径实现，+94行 |
 | 3 | 集成SAVPE到MultiModalYOLOBackbone | ✅ | cd5c73d | 三返回值支持，+78行 |
-| 4 | 创建Visual-Guided PAFPN | ✅ | 8638627 | 门控融合，220行新文件 |
+| 4 | 创建Visual-Guided PAFPN (P3-only) | ✅ | 8638627 | 门控融合，220行新文件 |
 | 5 | 修改YOLOWorldDetector | ✅ | 714703e | 智能分派，+15行 |
-| 6 | 创建配置文件 | ✅ | 7976f20 | 完整训练配置，351行 |
+| 6 | 创建配置文件 (P3-only) | ✅ | 7976f20 | 完整训练配置，351行 |
 | 7 | 注册模块 | ✅ | e790efa | __init__.py更新，+12行 |
 | 8 | 编写单元测试 | ✅ | 6768a82 | 227行测试代码 |
 | 9 | 编写完整文档 | ✅ | 5aa552d | 750行集成文档 |
+| 10 | 🔥 **多尺度升级 (P3+P4+P5)** | ✅ | NEW | 基于数据集分析，267行新模块 |
+
+---
+
+## 🔥 最新升级: 多尺度Visual Guidance
+
+### 升级背景
+基于您的实验观察和数据集分析：
+```
+数据集统计 (/root/datasets/all_5/train.json):
+  小目标 (< 32²):    25个 (0.0%)   ← 几乎没有！
+  中目标 (32²-96²):  23,700个 (8.3%)
+  大目标 (≥ 96²):    263,216个 (91.7%)  ← 占主导！
+```
+
+**结论**: 原P3-only设计不适合大目标主导的数据集，需要P3+P4+P5全尺度增强。
+
+### 新增文件
+```
+yolo_world/models/necks/multi_scale_visual_guided_pafpn.py     267行
+configs/ours/yolo_world_l_savpe_sparsemax_multiscale.py        372行
+docs/MULTI_SCALE_GUIDANCE.md                                   297行
+MULTI_SCALE_UPGRADE.md                                         396行
+```
 
 ---
 
 ## 代码统计
 
-### 新增文件 (5个)
+### 新增文件 (9个)
 ```
-yolo_world/models/layers/savpe_encoder.py                  241行
-yolo_world/models/layers/sparsemax_aggregator.py           406行
-yolo_world/models/necks/visual_guided_pafpn.py             220行
-configs/ours/yolo_world_l_savpe_sparsemax.py               351行
-tests/test_savpe_sparsemax.py                              227行
+# 核心实现
+yolo_world/models/layers/savpe_encoder.py                      241行
+yolo_world/models/layers/sparsemax_aggregator.py               406行
+yolo_world/models/necks/visual_guided_pafpn.py                 220行
+yolo_world/models/necks/multi_scale_visual_guided_pafpn.py     267行  🔥
+
+# 配置文件
+configs/ours/yolo_world_l_savpe_sparsemax.py                   351行
+configs/ours/yolo_world_l_savpe_sparsemax_multiscale.py        372行  🔥
+
+# 测试
+tests/test_savpe_sparsemax.py                                  227行
+
+# 文档
+docs/SAVPE_SPARSEMAX_INTEGRATION.md                            752行
+docs/MULTI_SCALE_GUIDANCE.md                                   297行  🔥
+MULTI_SCALE_UPGRADE.md                                         396行  🔥
 ```
 
 ### 修改文件 (5个)
 ```
-yolo_world/models/backbones/mm_backbone.py                 +172行
-yolo_world/models/detectors/yolo_world.py                   +15行
-yolo_world/models/layers/__init__.py                        +10行
-yolo_world/models/necks/__init__.py                          +2行
-docs/SAVPE_SPARSEMAX_INTEGRATION.md                        752行 (新增)
+yolo_world/models/backbones/mm_backbone.py                     +172行
+yolo_world/models/detectors/yolo_world.py                       +15行
+yolo_world/models/layers/__init__.py                            +10行
+yolo_world/models/necks/__init__.py                              +4行  🔥 (新增多尺度注册)
 ```
 
 ### 总计
-- **新增代码**: 约1600行
-- **文档**: 752行
-- **总代码量**: 2350+行
+- **新增代码**: 约2100行 (+500行多尺度实现)
+- **文档**: 1445行 (+693行多尺度文档)
+- **总代码量**: 3500+行
 
 ---
 
