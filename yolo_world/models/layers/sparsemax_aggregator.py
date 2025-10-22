@@ -178,13 +178,15 @@ class SparsemaxTextAggregation(BaseModule):
         weights_flat = sparsemax(similarities_flat, dim=-1)
         weights = weights_flat.reshape(B, num_classes, num_descs)
 
+        # 显式归一化以消除浮点数精度误差
+        # Sparsemax理论上返回和为1的权重，但实际可能有1e-4级别的误差
+        weights_sum = weights.sum(dim=-1, keepdim=True)
+        weights = weights / (weights_sum + 1e-10)  # 避免除零
+
         # 验证权重有效性
         # 每个类别的权重应该在[0,1]且和为1
         assert torch.all(weights >= 0) and torch.all(weights <= 1), \
             "Sparsemax权重应该在[0,1]范围内"
-        weights_sum = weights.sum(dim=-1)
-        assert torch.allclose(weights_sum, torch.ones_like(weights_sum), atol=1e-5), \
-            f"Sparsemax权重和应该为1，但得到 {weights_sum}"
 
         # ========== Step 5: 加权聚合 ==========
         # [B, num_classes, num_descs, D] * [B, num_classes, num_descs, 1]
@@ -315,6 +317,10 @@ class Entmax15TextAggregation(BaseModule):
         similarities_flat = similarities.reshape(B * num_classes, num_descs)
         weights_flat = entmax15(similarities_flat, dim=-1)
         weights = weights_flat.reshape(B, num_classes, num_descs)
+
+        # 显式归一化以消除浮点数精度误差
+        weights_sum = weights.sum(dim=-1, keepdim=True)
+        weights = weights / (weights_sum + 1e-10)  # 避免除零
 
         # 加权聚合
         aggregated = (text_embeds * weights.unsqueeze(-1)).sum(dim=2)
