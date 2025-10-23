@@ -17,9 +17,11 @@ save_epoch_intervals = 1
 text_channels = 512  # CLIP/Conch输出512维特征
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
-base_lr = 1e-4  # SAVPE + Sparsemax学习率
 weight_decay = 0.05
-train_batch_size_per_gpu = 4
+
+# 学习率调整 原本是 1e-4 现在调整为 3e-4 因为batch_size翻倍了
+base_lr = 3e-4  # SAVPE + Sparsemax学习率 
+train_batch_size_per_gpu = 12  
 
 # ========== 预训练权重 ==========
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -212,7 +214,9 @@ coco_train_dataset = dict(
 train_dataloader = dict(
     persistent_workers=persistent_workers,
     batch_size=train_batch_size_per_gpu,
-    num_workers=8,
+    num_workers=16,  # 🔥 从8增加到16 (batch_size增加，worker也要增加)
+    prefetch_factor=4,  # 🔥 每个worker预取4个batch (加速数据流)
+    pin_memory=True,  # 🔥 启用pin_memory (加速CPU→GPU传输)
     collate_fn=dict(type='yolow_collate'),
     dataset=coco_train_dataset
 )
@@ -243,8 +247,9 @@ coco_val_dataset = dict(
 )
 
 val_dataloader = dict(
-    batch_size=3,
-    num_workers=4,
+    batch_size=8,  # 🔥 验证不需要梯度，可以更大batch
+    num_workers=12,  # 🔥 验证也需要足够的worker
+    prefetch_factor=3,  # 🔥 预取加速
     persistent_workers=True,
     pin_memory=True,
     dataset=coco_val_dataset
