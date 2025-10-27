@@ -112,7 +112,6 @@ class HuggingCLIPLanguageBackbone(BaseModule):
     def forward(self, text: List[List[str]]) -> Tensor:
         """前向传播处理文本"""
         num_per_batch = [len(t) for t in text]  # 单一文本的时候是 [3, 24] [batch_size, num_classes]
-        print("TEXT:", text)
         assert max(num_per_batch) == min(num_per_batch), (
             'number of sequences not equal in batch')
         
