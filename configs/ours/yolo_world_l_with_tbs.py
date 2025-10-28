@@ -1,6 +1,6 @@
 # ========== 基础配置 ==========
 """
-    在baseline版本上通过修改
+    在baseline版本上通过修改 对于文本提示而言，这里采取的方法是random load text 也就是很多示例里面随机采取一个作为文本提示，这是我们的一个baseline。
 """
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
@@ -115,6 +115,7 @@ model = dict(
     ))
 
 # ========== 数据管道配置 ==========
+# 对于文本数据进行增强的时候的一个配置，对于这一块还需要进行一个修改对于后续
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -229,7 +230,7 @@ default_hooks = dict(
         lr_factor=0.01,
         max_epochs=max_epochs),
     checkpoint=dict(
-        max_keep_ckpts=-1,
+        max_keep_ckpts=5,
         save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         # 确保保存完整的优化器和调度器状态
@@ -321,4 +322,5 @@ env_cfg = dict(
     mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
+work_dir = './work_dir/main/yolo_world_l_with_tbs_random_text'
 resume = False
