@@ -207,9 +207,10 @@ coco_val_dataset = dict(_delete_=True,
 
 val_dataloader = dict(
     batch_size=3,
-    num_workers=4,  # 验证时也减少worker
-    persistent_workers=True,
-    pin_memory=True,
+    # 验证阶段改用单进程，避免tokenizer与fork冲突
+    num_workers=0,
+    persistent_workers=False,
+    pin_memory=False,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader
@@ -297,7 +298,8 @@ optim_wrapper = dict(
 val_evaluator = dict(
     _delete_=True,
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
-    proposal_nums=(100, 1, 10),
+    # 与自定义评估器保持一致，使用标准的COCO maxDets设置
+    proposal_nums=(100, 300, 1000),
     ann_file='/root/datasets/all_5/test_base.json',
     exclude_class_id='normal',
     classwise=False,
@@ -318,7 +320,8 @@ log_processor = dict(
 default_scope = 'mmyolo'
 env_cfg = dict(
     cudnn_benchmark=True,  # 加速训练
-    mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
+    # spawn 启动方式避免fork后调用tokenizer导致的死锁
+    mp_cfg=dict(mp_start_method='spawn', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
 resume = False

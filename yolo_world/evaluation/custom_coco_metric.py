@@ -5,6 +5,8 @@ import itertools
 import os.path as osp
 import tempfile
 from collections import OrderedDict
+from contextlib import redirect_stdout
+from io import StringIO
 from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
@@ -20,6 +22,16 @@ try:
 except ImportError:
     COCOevalMP = None
 from mmdet.registry import METRICS
+
+
+def _log_coco_summary(coco_eval, logger) -> None:
+    """Capture COCOeval.summarize() stdout and log via MMLogger."""
+    buffer = StringIO()
+    with redirect_stdout(buffer):
+        coco_eval.summarize()
+    summary = buffer.getvalue().strip()
+    if summary:
+        logger.info('\n' + summary)
 
 @METRICS.register_module()
 class ExcludeClassCocoMetric(CocoMetric):
@@ -311,8 +323,7 @@ class ExcludeClassCocoMetric(CocoMetric):
 
         logger = MMLogger.get_current_instance()
 
-        # 定义COCO指标名称到索引的映射
-        # 这是缺失的部分，导致了名称错误
+        # 根据配置动态生成COCO指标名称到索引的映射
         coco_metric_names = {
             'mAP': 0,
             'mAP_50': 1,
@@ -320,13 +331,23 @@ class ExcludeClassCocoMetric(CocoMetric):
             'mAP_s': 3,
             'mAP_m': 4,
             'mAP_l': 5,
-            'AR@100': 6,
-            'AR@300': 7,
-            'AR@1000': 8,
-            'AR_s@1000': 9,
-            'AR_m@1000': 10,
-            'AR_l@1000': 11
         }
+
+        # COCOeval 默认最多统计前三个 maxDets（与self.proposal_nums对应）
+        proposal_nums = list(getattr(self, 'proposal_nums', []))
+        if len(proposal_nums) == 0:
+            proposal_nums = [100, 300, 1000]
+
+        max_det_entries = proposal_nums[:3]
+        last_max_det = max_det_entries[-1]
+
+        for idx, max_det in enumerate(max_det_entries):
+            coco_metric_names[f'AR@{max_det}'] = 6 + idx
+
+        area_base_index = 6 + len(max_det_entries)
+        coco_metric_names[f'AR_s@{last_max_det}'] = area_base_index
+        coco_metric_names[f'AR_m@{last_max_det}'] = area_base_index + 1
+        coco_metric_names[f'AR_l@{last_max_det}'] = area_base_index + 2
 
         # 分离gt和预测结果
         gts, preds = zip(*results)
@@ -412,22 +433,29 @@ class ExcludeClassCocoMetric(CocoMetric):
                 coco_eval.params.useCats = 0
                 coco_eval.evaluate()
                 coco_eval.accumulate()
-                coco_eval.summarize()
+                _log_coco_summary(coco_eval, logger)
                 if self.metric_items is None:
                     metric_items = [
-                        'AR@100', 'AR@300', 'AR@1000', 'AR_s@1000',
-                        'AR_m@1000', 'AR_l@1000'
+                        *(f'AR@{max_det}' for max_det in max_det_entries),
+                        f'AR_s@{last_max_det}',
+                        f'AR_m@{last_max_det}',
+                        f'AR_l@{last_max_det}'
                     ]
                 else:
                     metric_items = self.metric_items
 
                 for item in metric_items:
+                    if item not in coco_metric_names:
+                        logger.warning(
+                            f'Unknown metric item "{item}" for proposal evaluation, ' \
+                            'skip recording its value.')
+                        continue
                     val = float(f'{coco_eval.stats[coco_metric_names[item]]:.3f}')
                     eval_results[item] = val
             else:
                 coco_eval.evaluate()
                 coco_eval.accumulate()
-                coco_eval.summarize()
+                _log_coco_summary(coco_eval, logger)
 
                 # 计算每个类别的AP
                 if self.classwise:
@@ -615,7 +643,7 @@ class CustomCocoMetric(CocoMetric):
                 # 执行评估
                 coco_eval.evaluate()
                 coco_eval.accumulate()
-                coco_eval.summarize()
+                _log_coco_summary(coco_eval, logger)
 
                 # 保存评估对象，用于后续计算类别组 AP
                 self.coco_evals[metric] = coco_eval

@@ -29,6 +29,7 @@ debug/
 weights/
 pretrained_models/
 work_dir/
+work_dir_old/
 work_dirs/
 test111/
 # test/

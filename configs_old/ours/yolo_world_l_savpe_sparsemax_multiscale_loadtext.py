@@ -20,8 +20,8 @@ neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 weight_decay = 0.05
 
 # 学习率调整 原本是 1e-4 现在调整为 3e-4 因为batch_size翻倍了
-base_lr = 3e-4  # SAVPE + Sparsemax学习率 
-train_batch_size_per_gpu = 12  
+base_lr = 2.5e-4  # SAVPE + Sparsemax学习率 
+train_batch_size_per_gpu = 10  
 
 # ========== 预训练权重 ==========
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'

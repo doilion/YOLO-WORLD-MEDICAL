@@ -116,6 +116,9 @@ model = dict(
 
 # ========== 数据管道配置 ==========
 # 对于文本数据进行增强的时候的一个配置，对于这一块还需要进行一个修改对于后续
+# 1. RandomLoadText
+# 2. 全部加载 但是取均值的方式Mean
+# 3. 尝试self-attention 然后使用 class-token 
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -208,9 +211,10 @@ coco_val_dataset = dict(_delete_=True,
 
 val_dataloader = dict(
     batch_size=3,
-    num_workers=4,  # 验证时也减少worker
-    persistent_workers=True,
-    pin_memory=True,
+    # 为避免与HuggingFace tokenizer的fork互相影响，验证集使用单进程加载
+    num_workers=0,
+    persistent_workers=False,
+    pin_memory=False,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader
@@ -298,7 +302,8 @@ optim_wrapper = dict(
 val_evaluator = dict(
     _delete_=True,
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
-    proposal_nums=(100, 1, 10),
+    # 使用标准COCO的maxDets设置，避免指标索引与顺序不一致
+    proposal_nums=(100, 300, 1000),
     ann_file='/root/datasets/all_5/test_base.json',
     exclude_class_id='normal',
     classwise=False,
@@ -319,8 +324,9 @@ log_processor = dict(
 default_scope = 'mmyolo'
 env_cfg = dict(
     cudnn_benchmark=True,  # 加速训练
-    mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
+    # 使用spawn以规避fork与第三方库(如tokenizers)的并发问题
+    mp_cfg=dict(mp_start_method='spawn', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
-work_dir = './work_dir/main/yolo_world_l_with_tbs_random_text'
+work_dir = './work_dir/yolo_world_l_with_tbs_random_text'
 resume = False
