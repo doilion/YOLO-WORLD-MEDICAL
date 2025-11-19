@@ -267,9 +267,11 @@ optim_wrapper = dict(
         weight_decay=weight_decay,
         batch_size_per_gpu=train_batch_size_per_gpu),
     paramwise_cfg=dict(
-        # 由于text_model已经冻结(frozen_modules=['all'])，移除lr_mult设置
-        # 'backbone.text_model': dict(lr_mult=0.01),  # 注释掉，避免冲突
-        custom_keys={'logit_scale': dict(weight_decay=0.0)}),
+        # 为冻结的text_model设置lr_mult=0，AdamW会跳过这些参数，节省显存
+        custom_keys={
+            'backbone.text_model': dict(lr_mult=0),  # 冻结参数，lr=0
+            'logit_scale': dict(weight_decay=0.0)
+        }),
     constructor='YOLOWv5OptimizerConstructor')
 
 # optim_wrapper = dict(
@@ -323,5 +325,8 @@ env_cfg = dict(
     # spawn 启动方式避免fork后调用tokenizer导致的死锁
     mp_cfg=dict(mp_start_method='spawn', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
+
+# DDP配置：忽略未使用的参数（包括冻结的text_model）
+find_unused_parameters = True
 
 resume = False

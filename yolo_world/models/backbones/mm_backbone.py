@@ -143,13 +143,15 @@ class HuggingCLIPLanguageBackbone(BaseModule):
             with torch.no_grad():
                 txt_outputs = self.model(**tokenized)
                 txt_feats = txt_outputs.text_embeds # [72, 512]
+                # 归一化也放在no_grad中，避免创建计算图
+                txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+                txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
         else:
             txt_outputs = self.model(**tokenized)
             txt_feats = txt_outputs.text_embeds
+            txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+            txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
 
-        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
-        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])  # 换回来一个batch_size [3, 24, 512]
-        
         return txt_feats
 
     def _freeze_modules(self):
