@@ -112,7 +112,6 @@ class HuggingCLIPLanguageBackbone(BaseModule):
     def forward(self, text: List[List[str]]) -> Tensor:
         """前向传播处理文本"""
         num_per_batch = [len(t) for t in text]  # 单一文本的时候是 [3, 24] [batch_size, num_classes]
-        print("TEXT:", text)
         assert max(num_per_batch) == min(num_per_batch), (
             'number of sequences not equal in batch')
         
@@ -144,13 +143,15 @@ class HuggingCLIPLanguageBackbone(BaseModule):
             with torch.no_grad():
                 txt_outputs = self.model(**tokenized)
                 txt_feats = txt_outputs.text_embeds # [72, 512]
+                # 归一化也放在no_grad中，避免创建计算图
+                txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+                txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
         else:
             txt_outputs = self.model(**tokenized)
             txt_feats = txt_outputs.text_embeds
+            txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+            txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
 
-        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
-        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])  # 换回来一个batch_size [3, 24, 512]
-        
         return txt_feats
 
     def _freeze_modules(self):
@@ -235,15 +236,18 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
                  warmup_steps: int = 1000,
                  use_layer_norm: bool = True,
                  use_residual: bool = True,
+                 aggregation_type: str = 'softmax',
+                 aggregator_config: dict = None,
                  init_cfg: OptMultiConfig = None) -> None:
         
         super().__init__(init_cfg=init_cfg)
-        
+
         self.frozen_modules = frozen_modules
         self.img_channels = img_channels
         self.temperature = temperature
         self.enable_adapter = enable_adapter
         self.warmup_steps = warmup_steps
+        self.aggregation_type = aggregation_type
         
         # 加载CLIP tokenizer和模型
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -269,7 +273,42 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
             print(f"Warmup steps: {warmup_steps}, LayerNorm: {use_layer_norm}, Residual: {use_residual}")
         else:
             self.adapter = None
-        
+
+        # 创建文本聚合器 (支持Sparsemax稀疏聚合)
+        self.aggregator = None
+        if aggregation_type in ['sparsemax', 'entmax15', 'learned_softmax']:
+            # 使用新的稀疏聚合器
+            from yolo_world.models.layers.sparsemax_aggregator import (
+                SparsemaxTextAggregation,
+                Entmax15TextAggregation,
+                SoftmaxTextAggregation
+            )
+
+            # 默认聚合器配置
+            default_config = {
+                'embed_dim': self.text_channels,
+                'temperature': temperature,
+                'use_projection': True
+            }
+
+            # 合并用户配置
+            if aggregator_config is not None:
+                default_config.update(aggregator_config)
+
+            # 根据类型创建聚合器
+            if aggregation_type == 'sparsemax':
+                self.aggregator = SparsemaxTextAggregation(**default_config)
+                print(f"Sparsemax文本聚合器已启用 (temperature={temperature})")
+            elif aggregation_type == 'entmax15':
+                self.aggregator = Entmax15TextAggregation(**default_config)
+                print(f"Entmax15文本聚合器已启用 (temperature={temperature})")
+            elif aggregation_type == 'learned_softmax':
+                self.aggregator = SoftmaxTextAggregation(**default_config)
+                print(f"Learned Softmax文本聚合器已启用 (temperature={temperature})")
+        else:
+            # 使用原有的内联softmax聚合
+            print(f"使用传统Softmax聚合 (aggregation_type={aggregation_type})")
+
         # 注册warmup步数计数器（使用buffer，不参与梯度计算但会被保存）
         self.register_buffer('global_step', torch.tensor(0, dtype=torch.long))
         
@@ -299,13 +338,21 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
     
     def forward(self, text: List[List[str]], img_global_feat: torch.Tensor = None) -> Tensor:
         """前向传播处理文本
-        
+
+        支持两种聚合模式:
+        1. 传统softmax聚合 (aggregation_type='softmax'): 使用原有逻辑
+        2. Sparsemax聚合 (aggregation_type='sparsemax'/'entmax15'):
+           - 将可变长度描述padding到统一长度
+           - 使用mask标记有效位置
+           - 通过Sparsemax产生稀疏权重
+
         Args:
             text: 批量文本列表 [batch_size, num_classes]
                   每个元素是List[str]，包含该类别的多个描述
-                  例如: [[["normal", "normal cell"], ["ascus"]], ...]
+                  例如: [[["normal", "normal cell"], ["ascus", "asc1", "asc2"]], ...]
             img_global_feat: 图像全局特征 [batch_size, img_channels]
-        
+                           或视觉条件向量 [batch_size, embed_dims] (from SAVPE)
+
         Returns:
             txt_feats: 文本特征 [batch_size, num_classes, text_channels]
         """
@@ -365,76 +412,157 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
         
         # 归一化
         desc_embeds = desc_embeds / desc_embeds.norm(p=2, dim=-1, keepdim=True)
-        
-        # Step 3: 根据是否有图像特征进行不同处理
-        if img_global_feat is not None and self.enable_adapter and self.adapter is not None:
-            # 使用图像条件加权聚合（带Warmup策略）
-            condition = self.adapter(img_global_feat.to(self.model.device))  # [B, D]
-            # 归一化，做"余弦"
-            condition = condition / (condition.norm(p=2, dim=-1, keepdim=True) + 1e-6)
 
-            # 计算warmup系数
-            if self.training and self.warmup_steps > 0:
-                warmup_alpha = min(1.0, self.global_step.item() / self.warmup_steps)
-            else:
-                warmup_alpha = 1.0  # 推理时或不使用warmup时，完全使用adapter
+        # Step 3: 决定使用哪种聚合策略
+        use_new_aggregator = (self.aggregator is not None and
+                             img_global_feat is not None)
 
-            aggregated = []
+        if use_new_aggregator:
+            # ========== 新路径: 使用Sparsemax聚合器 ==========
+            # Step 3.1: 将可变长度描述padding到统一维度
+            max_descs = max(desc_structure)
+
+            # 重组为 [B, num_classes, max_descs, D]
+            text_embeds_padded = []
+            mask_padded = []
             idx = 0
-            temp = max(self.temperature, 1e-6)
 
             for batch_idx in range(batch_size):
+                batch_embeds = []
+                batch_masks = []
+
                 for class_idx in range(num_classes):
                     num_desc = desc_structure[batch_idx * num_classes + class_idx]
-                    if num_desc == 1:
-                        aggregated.append(desc_embeds[idx])
-                        idx += 1
+                    class_embeds = desc_embeds[idx:idx+num_desc]  # [num_desc, D]
+
+                    # Padding到max_descs
+                    if num_desc < max_descs:
+                        # 用第一个描述填充 (比用零或随机更安全)
+                        pad_embeds = class_embeds[0:1].repeat(max_descs - num_desc, 1)
+                        class_embeds = torch.cat([class_embeds, pad_embeds], dim=0)
+
+                        # 创建mask: 1表示有效，0表示padding
+                        class_mask = torch.cat([
+                            torch.ones(num_desc, device=desc_embeds.device),
+                            torch.zeros(max_descs - num_desc, device=desc_embeds.device)
+                        ])
                     else:
-                        class_embeds = desc_embeds[idx:idx+num_desc]  # [num_desc, D] 已L2
-                        
-                        # 计算adapter加权embedding
-                        scores = torch.matmul(class_embeds, condition[batch_idx].unsqueeze(-1)).squeeze(-1)
-                        weights = F.softmax(scores / temp, dim=0)
-                        weighted_emb = (class_embeds * weights.unsqueeze(-1)).sum(0)
-                        
-                        # Warmup策略：在简单平均和adapter加权之间插值
-                        if warmup_alpha < 1.0:
-                            avg_emb = class_embeds.mean(0)
-                            final_emb = warmup_alpha * weighted_emb + (1.0 - warmup_alpha) * avg_emb
-                            aggregated.append(final_emb)
+                        class_mask = torch.ones(max_descs, device=desc_embeds.device)
+
+                    batch_embeds.append(class_embeds)  # [max_descs, D]
+                    batch_masks.append(class_mask)     # [max_descs]
+                    idx += num_desc
+
+                # 堆叠当前batch的所有类别
+                text_embeds_padded.append(torch.stack(batch_embeds))  # [num_classes, max_descs, D]
+                mask_padded.append(torch.stack(batch_masks))          # [num_classes, max_descs]
+
+            # 最终形状
+            text_embeds_4d = torch.stack(text_embeds_padded)  # [B, num_classes, max_descs, D]
+            mask_3d = torch.stack(mask_padded)                # [B, num_classes, max_descs]
+
+            # Step 3.2: 准备视觉条件
+            # 如果img_global_feat是SAVPE的visual_condition [B,512]，直接使用
+            # 如果是原始图像特征 [B,img_channels]，需要通过adapter转换
+            if self.enable_adapter and self.adapter is not None:
+                if img_global_feat.shape[1] == self.img_channels:
+                    # 原始图像特征，需要通过adapter
+                    visual_condition = self.adapter(img_global_feat.to(self.model.device))
+                    visual_condition = F.normalize(visual_condition, p=2, dim=-1)
+                else:
+                    # 已经是处理好的条件向量 (from SAVPE)
+                    visual_condition = img_global_feat.to(self.model.device)
+            else:
+                # 无adapter，直接使用
+                visual_condition = img_global_feat.to(self.model.device)
+
+            # Step 3.3: 使用聚合器
+            txt_feats, weights = self.aggregator(
+                text_embeds_4d,
+                visual_condition,
+                mask=mask_3d
+            )
+            # txt_feats: [B, num_classes, D]
+            # weights: [B, num_classes, max_descs]
+
+            # 可选: 打印稀疏度统计 (调试用)
+            if self.training and torch.rand(1).item() < 0.01:  # 1%概率打印
+                stats = self.aggregator.get_sparsity_stats(weights)
+                print(f"Sparsemax Stats: zero_ratio={stats['zero_ratio']:.2f}, "
+                      f"active_descs={stats['active_descs_avg']:.2f}, "
+                      f"entropy={stats['entropy_avg']:.3f}")
+
+        else:
+            # ========== 旧路径: 原有的adapter聚合逻辑 ==========
+            # Step 3: 根据是否有图像特征进行不同处理
+            if img_global_feat is not None and self.enable_adapter and self.adapter is not None:
+                # 使用图像条件加权聚合（带Warmup策略）
+                condition = self.adapter(img_global_feat.to(self.model.device))  # [B, D]
+                # 归一化，做"余弦"
+                condition = condition / (condition.norm(p=2, dim=-1, keepdim=True) + 1e-6)
+
+                # 计算warmup系数
+                if self.training and self.warmup_steps > 0:
+                    warmup_alpha = min(1.0, self.global_step.item() / self.warmup_steps)
+                else:
+                    warmup_alpha = 1.0  # 推理时或不使用warmup时，完全使用adapter
+
+                aggregated = []
+                idx = 0
+                temp = max(self.temperature, 1e-6)
+
+                for batch_idx in range(batch_size):
+                    for class_idx in range(num_classes):
+                        num_desc = desc_structure[batch_idx * num_classes + class_idx]
+                        if num_desc == 1:
+                            aggregated.append(desc_embeds[idx])
+                            idx += 1
                         else:
-                            aggregated.append(weighted_emb)
-                        
+                            class_embeds = desc_embeds[idx:idx+num_desc]  # [num_desc, D] 已L2
+
+                            # 计算adapter加权embedding
+                            scores = torch.matmul(class_embeds, condition[batch_idx].unsqueeze(-1)).squeeze(-1)
+                            weights = F.softmax(scores / temp, dim=0)
+                            weighted_emb = (class_embeds * weights.unsqueeze(-1)).sum(0)
+
+                            # Warmup策略：在简单平均和adapter加权之间插值
+                            if warmup_alpha < 1.0:
+                                avg_emb = class_embeds.mean(0)
+                                final_emb = warmup_alpha * weighted_emb + (1.0 - warmup_alpha) * avg_emb
+                                aggregated.append(final_emb)
+                            else:
+                                aggregated.append(weighted_emb)
+
+                            idx += num_desc
+
+                txt_feats = torch.stack(aggregated)  # [batch_size * num_classes, text_channels]
+
+                # 训练时更新global_step
+                if self.training:
+                    self.global_step += 1
+
+            else:
+                # 无图像条件时，简单平均多个描述
+                aggregated = []
+                idx = 0
+
+                for batch_idx in range(batch_size):
+                    for class_idx in range(num_classes):
+                        num_desc = desc_structure[batch_idx * num_classes + class_idx]
+
+                        if num_desc == 1:
+                            aggregated.append(desc_embeds[idx])
+                        else:
+                            class_embeds = desc_embeds[idx:idx+num_desc]
+                            aggregated.append(class_embeds.mean(0))
+
                         idx += num_desc
 
-            txt_feats = torch.stack(aggregated)  # [batch_size * num_classes, text_channels]
-            
-            # 训练时更新global_step
-            if self.training:
-                self.global_step += 1
-        
-        else:
-            # 无图像条件时，简单平均多个描述
-            aggregated = []
-            idx = 0
-            
-            for batch_idx in range(batch_size):
-                for class_idx in range(num_classes):
-                    num_desc = desc_structure[batch_idx * num_classes + class_idx]
-                    
-                    if num_desc == 1:
-                        aggregated.append(desc_embeds[idx])
-                    else:
-                        class_embeds = desc_embeds[idx:idx+num_desc]
-                        aggregated.append(class_embeds.mean(0))
-                    
-                    idx += num_desc
-            
-            txt_feats = torch.stack(aggregated)
-        
-        # 归一化并reshape
-        txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
-        txt_feats = txt_feats.reshape(batch_size, num_classes, self.text_channels)
+                txt_feats = torch.stack(aggregated)
+
+            # 归一化并reshape
+            txt_feats = txt_feats / txt_feats.norm(p=2, dim=-1, keepdim=True)
+            txt_feats = txt_feats.reshape(batch_size, num_classes, self.text_channels)
         
         return txt_feats
     
@@ -1304,14 +1432,16 @@ class PseudoLanguageBackbone(BaseModule):
 @MODELS.register_module()
 class MultiModalYOLOBackbone(BaseModule):
     """多模态YOLO骨干网络
-    
+
     同时处理图像和文本两种模态，支持图像条件的文本编码。
-    
+
     Args:
         image_model (ConfigType): 图像模型配置
         text_model (ConfigType): 文本模型配置
         frozen_stages (int): 冻结的阶段数
         with_text_model (bool): 是否使用文本模型
+        use_savpe (bool): 是否使用SAVPE视觉提示编码器 (默认False)
+        savpe_config (dict): SAVPE编码器配置 (默认None)
         init_cfg (OptMultiConfig): 初始化配置
     """
 
@@ -1320,14 +1450,43 @@ class MultiModalYOLOBackbone(BaseModule):
                  text_model: ConfigType,
                  frozen_stages: int = -1,
                  with_text_model: bool = True,
+                 use_savpe: bool = False,
+                 savpe_config: dict = None,
                  init_cfg: OptMultiConfig = None) -> None:
         super().__init__(init_cfg)
         self.with_text_model = with_text_model
+        self.use_savpe = use_savpe
+
+        # 构建图像骨干网络
         self.image_model = MODELS.build(image_model)
+
+        # 构建文本模型
         if self.with_text_model:
             self.text_model = MODELS.build(text_model)
         else:
             self.text_model = None
+
+        # 构建SAVPE编码器
+        self.savpe_encoder = None
+        if self.use_savpe:
+            from yolo_world.models.layers.savpe_encoder import SAVPEEncoder
+
+            # 默认配置: P3, P4, P5通道数和输出维度
+            default_savpe_config = {
+                'in_channels': [256, 512, 512],  # P3, P4, P5
+                'embed_dims': 512,
+                'num_groups': 16,
+                'output_stride': 8
+            }
+
+            # 合并用户配置
+            if savpe_config is not None:
+                default_savpe_config.update(savpe_config)
+
+            # 创建SAVPE编码器
+            self.savpe_encoder = SAVPEEncoder(**default_savpe_config)
+            print(f"SAVPE Encoder已启用: {default_savpe_config}")
+
         self.frozen_stages = frozen_stages
         self._freeze_stages()
 
@@ -1347,53 +1506,78 @@ class MultiModalYOLOBackbone(BaseModule):
         super().train(mode)
         self._freeze_stages()
     
-    def extract_global_feature(self, img_feats: Tuple[Tensor]) -> Tensor:
+    def extract_global_feature(self, img_feats: Tuple[Tensor]):
         """从多尺度特征提取全局特征
-        
-        用于图像条件的文本编码。对P5（最高层语义特征）进行全局平均池化。
-        
+
+        支持两种模式:
+        1. 传统GAP模式 (use_savpe=False): 返回单个全局特征
+        2. SAVPE模式 (use_savpe=True): 返回visual_condition和visual_guidance
+
         Args:
             img_feats: (P3, P4, P5) 多尺度特征
                 P3: [B, 256, H/8, W/8]
                 P4: [B, 512, H/16, W/16]
                 P5: [B, 512, H/32, W/32]
-        
+
         Returns:
-            global_feat: [B, 512] 全局图像特征
+            如果use_savpe=False:
+                global_feat: [B, 512] 全局图像特征
+            如果use_savpe=True:
+                visual_condition: [B, 512] 视觉条件向量 (引导文本聚合)
+                visual_guidance: [B, 512, H/8, W/8] 视觉引导特征 (增强backbone)
         """
-        # 对P5做全局平均池化
-        p5 = img_feats[2]  # [B, 512, H/32, W/32]
-        global_feat = F.adaptive_avg_pool2d(p5, 1).squeeze(-1).squeeze(-1)  # [B, 512]
-        return global_feat
+        if self.use_savpe and self.savpe_encoder is not None:
+            # 使用SAVPE编码器提取双输出
+            visual_condition, visual_guidance = self.savpe_encoder(img_feats)
+            return visual_condition, visual_guidance
+        else:
+            # 传统GAP方法: 对P5做全局平均池化
+            p5 = img_feats[2]  # [B, 512, H/32, W/32]
+            global_feat = F.adaptive_avg_pool2d(p5, 1).squeeze(-1).squeeze(-1)  # [B, 512]
+            return global_feat
 
     def forward(self, image: Tensor,
-                text: List[List[str]]) -> Tuple[Tuple[Tensor], Tensor]:
+                text: List[List[str]]):
         """前向传播
-        
+
         Args:
             image: 输入图像 [B, 3, H, W]
             text: 文本描述 [B, num_classes]，每个元素可能是列表
-        
+
         Returns:
             img_feats: 多尺度图像特征 (P3, P4, P5)
             txt_feats: 文本特征 [B, num_classes, text_channels]
+            visual_guidance: 视觉引导特征 [B, 512, H/8, W/8] (仅use_savpe=True时)
+                           或 None (use_savpe=False时)
         """
         # 提取多尺度图像特征
         img_feats = self.image_model(image)  # (P3, P4, P5)
         # 0: [B, 256, 80, 80] 1: [B, 512, 40, 40] 2: [B, 512, 20, 20]
-        
+
+        visual_guidance = None
+
         if text is not None and self.with_text_model:
-            # 检查文本模型是否支持图像条件（有adapter属性）
-            if hasattr(self.text_model, 'adapter'):
+            # 检查文本模型是否支持图像条件（有adapter或aggregator属性）
+            if hasattr(self.text_model, 'adapter') or hasattr(self.text_model, 'aggregator'):
                 # 提取全局特征用于条件文本编码
-                global_feat = self.extract_global_feature(img_feats)
-                txt_feats = self.text_model(text, img_global_feat=global_feat)
+                global_feat_result = self.extract_global_feature(img_feats)
+
+                # 处理两种返回情况
+                if self.use_savpe and isinstance(global_feat_result, tuple):
+                    # SAVPE模式: (visual_condition, visual_guidance)
+                    visual_condition, visual_guidance = global_feat_result
+                    txt_feats = self.text_model(text, img_global_feat=visual_condition)
+                else:
+                    # 传统GAP模式: global_feat
+                    global_feat = global_feat_result
+                    txt_feats = self.text_model(text, img_global_feat=global_feat)
             else:
                 # 标准文本编码（不使用图像条件）
                 txt_feats = self.text_model(text)
-            return img_feats, txt_feats
+
+            return img_feats, txt_feats, visual_guidance
         else:
-            return img_feats, None
+            return img_feats, None, visual_guidance
 
     def forward_text(self, text: List[List[str]]) -> Tensor:
         assert self.with_text_model, "forward_text() requires a text model"

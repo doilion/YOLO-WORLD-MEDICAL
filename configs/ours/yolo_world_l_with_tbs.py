@@ -1,6 +1,6 @@
 # ========== 基础配置 ==========
 """
-    在baseline版本上通过修改
+    在baseline版本上通过修改 对于文本提示而言，这里采取的方法是random load text 也就是很多示例里面随机采取一个作为文本提示，这是我们的一个baseline。
 """
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
@@ -13,17 +13,17 @@ custom_imports = dict(
     allow_failed_imports=False)
 
 # ========== 模型参数 ==========
-num_classes = 24
-num_training_classes = 24  # 与检测类别数保持一致
+num_classes = 17
+num_training_classes = 17
 max_epochs = 100
-close_mosaic_epochs = 10
+close_mosaic_epochs = 0
 save_epoch_intervals = 1
 text_channels = 512
 neck_embed_channels = [128, 256, _base_.last_stage_out_channels // 2]
 neck_num_heads = [4, 8, _base_.last_stage_out_channels // 2 // 32]
 base_lr = 5e-5  # 降低学习率提高训练稳定性
 weight_decay = 0.05
-train_batch_size_per_gpu = 3  # 微调以避免显存碎片化
+train_batch_size_per_gpu = 3
 
 # ========== 预训练权重 ==========
 load_from='/root/code/YOLO-World/pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'
@@ -39,12 +39,11 @@ visualizer = dict(
     name='visualizer')
 
 # ========== 类别定义 ==========
-# meta_info['classes']
-classes = [
+base_classes = [
     "normal",
     "ascus",
     "asch",
-    "lsil", 
+    "lsil",
     "hsil_scc_omn",
     "dysbacteriosis_herpes_act",
     "ec",
@@ -55,17 +54,23 @@ classes = [
     "Urine-SHGUC",
     "respiratory tract-Diseased cells",
     "agc_adenocarcinoma_em",
+    "Serous effusion-Breast cancer",
+    "Urine-HGUC",
+    "respiratory tract-Squamous cell cinoma",
+]
+
+novel_classes = [
     "vaginalis",
     "monilia",
-    "Serous effusion-Breast cancer",
     "Serous effusion-adenocarcinoma",
     "Thyroid gland-Papillary cancer",
     "Urine-AUC",
-    "Urine-HGUC",
     "respiratory tract-Small cell carcinoma",
-    "respiratory tract-Squamous cell cinoma",
-    "respiratory tract-adenocarcinoma"
+    "respiratory tract-adenocarcinoma",
 ]
+
+classes = base_classes
+
 
 # ========== 模型配置 ==========
 model = dict(
@@ -100,7 +105,7 @@ model = dict(
         # 置信度阈值 - 低于此分数的检测框将被过滤
         score_thr=0.001,
         # NMS前保留的框数量
-        nms_pre=30000,
+        nms_pre=2000,
         # NMS的IoU阈值 - 重叠度高于此值的框将被抑制
         nms=dict(type='nms', iou_threshold=0.7),
         # 每张图片的最大检测数量
@@ -110,6 +115,10 @@ model = dict(
     ))
 
 # ========== 数据管道配置 ==========
+# 对于文本数据进行增强的时候的一个配置，对于这一块还需要进行一个修改对于后续
+# 1. RandomLoadText
+# 2. 全部加载 但是取均值的方式Mean
+# 3. 尝试self-attention 然后使用 class-token 
 text_transform = [
     dict(type='RandomLoadText',
          num_neg_samples=(num_classes, num_classes),
@@ -156,18 +165,17 @@ train_pipeline_stage2 = [
 ]
 
 # ========== 数据集配置 ==========
-# 数据集配置：定义了自定义数据集的配置
 coco_train_dataset = dict(_delete_=True,
                           type='MultiModalDataset',
                           dataset=dict(
                               metainfo=dict(classes=classes),
                               type='YOLOv5CocoDataset',
                               data_root='/root/datasets/all_5',
-                              ann_file='train.json',
+                              ann_file='train_base.json',
                               data_prefix=dict(img='images/train'),
                               filter_cfg=dict(filter_empty_gt=False,
                                               min_size=32)),
-                          class_text_path='data/tbs/all_24.json',
+                          class_text_path='data/text/base_classes.json',
                           pipeline=train_pipeline)
 
 train_dataloader = dict(
@@ -186,27 +194,27 @@ test_pipeline = [
                    'scale_factor', 'pad_param', 'texts'))
 ]
 
-# 验证数据集配置
 coco_val_dataset = dict(_delete_=True,
                           type='MultiModalDataset',
                           dataset=dict(
                               type='YOLOv5CocoDataset',
                               metainfo=dict(classes=classes),
                               data_root='/root/datasets/all_5',
-                              ann_file='test.json',
+                              ann_file='test_base.json',
                               data_prefix=dict(img='images/test'),
                               filter_cfg=dict(filter_empty_gt=False, 
                                               min_size=32)),
-                          class_text_path='data/tbs/all_24.json',
+                          class_text_path='data/text/base_classes.json',
                           pipeline=test_pipeline)
 
 # val_dataloader = dict(dataset=coco_val_dataset)
 
 val_dataloader = dict(
     batch_size=3,
-    num_workers=4,  # 验证时也减少worker
-    persistent_workers=True,
-    pin_memory=True,
+    # 为避免与HuggingFace tokenizer的fork互相影响，验证集使用单进程加载
+    num_workers=0,
+    persistent_workers=False,
+    pin_memory=False,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader
@@ -226,7 +234,7 @@ default_hooks = dict(
         lr_factor=0.01,
         max_epochs=max_epochs),
     checkpoint=dict(
-        max_keep_ckpts=-1,
+        max_keep_ckpts=5,
         save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         # 确保保存完整的优化器和调度器状态
@@ -242,19 +250,13 @@ custom_hooks = [
         momentum=0.9999,  # 最佳EMA momentum值
         update_buffers=True,  # 更新BatchNorm等，提高性能
         strict_load=False,
-        priority=49),  # 确保验证使用EMA权重
-    dict(
-        type='mmdet.PipelineSwitchHook',
-        switch_epoch=max_epochs - close_mosaic_epochs,
-        switch_pipeline=train_pipeline_stage2)
+        priority=49)  # 确保验证使用EMA权重
 ]
 
 # ========== 训练参数 ==========
 train_cfg = dict(
     max_epochs=max_epochs,
-    val_interval=1,
-    dynamic_intervals=[((max_epochs - close_mosaic_epochs),
-                        _base_.val_interval_stage2)])
+    val_interval=1)
 
 # ========== 优化器配置 ==========
 optim_wrapper = dict(
@@ -300,11 +302,12 @@ optim_wrapper = dict(
 val_evaluator = dict(
     _delete_=True,
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
-    proposal_nums=(100, 1, 10),
-    ann_file='/root/datasets/all_5/test.json',
-    exclude_class_id='normal',  # 排除对应数据集的阴性样本
-    replace_with_second_best=False,  # 不替换为次优类别
-    classwise=True,
+    # 使用标准COCO的maxDets设置，避免指标索引与顺序不一致
+    proposal_nums=(100, 300, 1000),
+    ann_file='/root/datasets/all_5/test_base.json',
+    exclude_class_id='normal',
+    classwise=False,
+    replace_with_second_best=False,
     metric='bbox'
 )
 
@@ -321,8 +324,9 @@ log_processor = dict(
 default_scope = 'mmyolo'
 env_cfg = dict(
     cudnn_benchmark=True,  # 加速训练
-    mp_cfg=dict(mp_start_method='fork', opencv_num_threads=0),
+    # 使用spawn以规避fork与第三方库(如tokenizers)的并发问题
+    mp_cfg=dict(mp_start_method='spawn', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
-# 是否恢复训练
-resume = False  # 如果需要resume，改为True或checkpoint路径
+work_dir = './work_dir/yolo_world_l_with_tbs_random_text'
+resume = False

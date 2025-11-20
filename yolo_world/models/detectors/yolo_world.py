@@ -119,6 +119,7 @@ class YOLOWorldDetector(YOLODetector):
         """提取特征
 
         提取并返回图像特征和文本特征，支持多种输入场景。
+        如果backbone启用SAVPE，还会返回visual_guidance。
 
         Args:
             batch_inputs (Tensor): 批量输入的图像张量
@@ -126,6 +127,7 @@ class YOLOWorldDetector(YOLODetector):
 
         Returns:
             Tuple[Tuple[Tensor], Tensor]: 图像特征和文本特征的元组
+            (如果backbone启用SAVPE，图像特征已包含visual_guidance增强)
 
         Raises:
             TypeError: 当batch_data_samples类型不是dict或list时抛出
@@ -155,20 +157,34 @@ class YOLOWorldDetector(YOLODetector):
             raise TypeError('batch_data_samples should be dict or list.')
 
         # 如果这里我需要更改好已经提取出来了对应的文本特征以及图像特征的话 那代码在这方面去修改
+        visual_guidance = None
         if txt_feats is not None:
             # 如果已有文本特征，只进行图像特征提取
             img_feats = self.backbone.forward_image(batch_inputs)
         else:
             # 同时提取图像和文本特征
             # print(f"[DEBUG] About to call backbone with texts: {texts}")  # 调用前
-            img_feats, txt_feats = self.backbone(batch_inputs, texts)
+            backbone_output = self.backbone(batch_inputs, texts)
+
+            # 处理backbone的返回值 (2个或3个值)
+            if isinstance(backbone_output, tuple) and len(backbone_output) == 3:
+                # SAVPE模式: (img_feats, txt_feats, visual_guidance)
+                img_feats, txt_feats, visual_guidance = backbone_output
+            else:
+                # 传统模式: (img_feats, txt_feats)
+                img_feats, txt_feats = backbone_output
             # print(f"[DEBUG] Backbone returned txt_feats shape: {txt_feats.shape}") # 调用后
 
         # 如果有颈部网络，进行特征处理
         if self.with_neck:
             if self.mm_neck:
-                # 如果是多模态颈部，融合图像和文本特征
-                img_feats = self.neck(img_feats, txt_feats)
+                # 检查neck是否支持visual_guidance
+                if visual_guidance is not None and hasattr(self.neck, 'use_visual_guidance'):
+                    # Visual-Guided PAFPN模式: 传入visual_guidance
+                    img_feats = self.neck(img_feats, txt_feats, visual_guidance)
+                else:
+                    # 传统多模态颈部，融合图像和文本特征
+                    img_feats = self.neck(img_feats, txt_feats)
             else:
                 # 常规颈部只处理图像特征
                 img_feats = self.neck(img_feats)

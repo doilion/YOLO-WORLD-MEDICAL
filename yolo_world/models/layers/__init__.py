@@ -15,6 +15,14 @@ from .image_conditioned_adapter import (
     MultiScaleImageConditionedAdapter
 )
 
+from .savpe_encoder import SAVPEEncoder
+
+from .sparsemax_aggregator import (
+    SparsemaxTextAggregation,
+    Entmax15TextAggregation,
+    SoftmaxTextAggregation
+)
+
 __all__ = ['CSPLayerWithTwoConv',
            'MaxSigmoidAttnBlock',
            'MaxSigmoidCSPLayerWithTwoConv',
@@ -22,4 +30,8 @@ __all__ = ['CSPLayerWithTwoConv',
            'RepMaxSigmoidCSPLayerWithTwoConv',
            'ImagePoolingAttentionModule',
            'ImageConditionedTextAdapter',
-           'MultiScaleImageConditionedAdapter']
+           'MultiScaleImageConditionedAdapter',
+           'SAVPEEncoder',
+           'SparsemaxTextAggregation',
+           'Entmax15TextAggregation',
+           'SoftmaxTextAggregation']

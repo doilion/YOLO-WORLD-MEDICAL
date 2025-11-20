@@ -75,7 +75,13 @@ class YOLOWv5OptimizerConstructor(DefaultOptimWrapperConstructor):
                     level=logging.WARNING)
                 continue
             if not param.requires_grad:
-                params.append(param_group)   # 不添加不参与训练的参数  这里按道理确实不应该添加 不懂先复原了
+                # 跳过冻结参数，不添加到优化器中
+                # 这可以节省显存（AdamW会为每个参数分配momentum和variance state）
+                print_log(
+                    f'{prefix}.{name} is frozen (requires_grad=False), '
+                    f'skipping from optimizer',
+                    logger='current',
+                    level=logging.INFO)
                 continue
 
             # if the parameter match one of the custom keys, ignore other rules
