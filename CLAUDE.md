@@ -3,21 +3,45 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-本文件为Claude Code (claude.ai/code) 在此代码库中工作时提供指导。
+## 快速参考
 
-## 当前分支信息
+**项目类型**: 医学细胞检测 (基于YOLO-World)
+**支持类别**: 17-24种医学细胞类型
+**主分支**: master
+**数据集位置**: `/root/datasets/all_5/`
+**预训练模型**: `/root/code/YOLO-World/pretrained_models/`
 
-**当前分支**: `feature/savpe-sparsemax-integration`
+### 最常用命令
+```bash
+# 基础训练 (17类，冻结文本编码器)
+./tools/dist_train.sh configs/ours/yolo_world_l_with_base.py 8 --amp
 
-这是一个包含SAVPE (Semantic-Activated Visual Prompt Encoder) 和 Sparsemax稀疏文本聚合的实验性分支。
+# 显存优化训练
+./tools/dist_train.sh configs/ours/yolo_world_l_with_base_optimized.py 8 --amp
 
-**主要新特性**:
+# 测试模型
+python tools/test.py configs/ours/yolo_world_l_with_base.py <checkpoint>
+
+# 监控显存
+watch -n 0.5 nvidia-smi
+```
+
+## 项目状态
+
+**当前分支**: `master` (主分支，包含所有最新特性)
+
+**核心特性**:
 - ✅ SAVPE视觉提示编码器 (双输出设计: visual_condition + visual_guidance)
 - ✅ Sparsemax稀疏文本聚合 (70-80%稀疏权重，支持多描述选择)
 - ✅ Visual-Guided PAFPN (门控融合机制，支持P3单尺度或P3+P4+P5多尺度增强)
-- ✅ 完整的多模态数据流集成
+- ✅ 多种文本编码器支持 (CLIP, Conch, LLaMA, Qwen)
+- ✅ 预计算特征支持 (显存减少2-4GB)
+- ✅ 医学细胞检测优化 (24类细胞类型)
 
-**详细文档**: [docs/SAVPE_SPARSEMAX_INTEGRATION.md](docs/SAVPE_SPARSEMAX_INTEGRATION.md)
+**核心文档**:
+- [docs/SAVPE_SPARSEMAX_INTEGRATION.md](docs/SAVPE_SPARSEMAX_INTEGRATION.md) - SAVPE和Sparsemax实现
+- [docs/FROZEN_MEMORY_ISSUE.md](docs/FROZEN_MEMORY_ISSUE.md) - 显存优化分析
+- [docs/MEDICAL_ENHANCEMENT_GUIDE.md](docs/MEDICAL_ENHANCEMENT_GUIDE.md) - 医学增强指南
 
 ## 开发命令
 
@@ -32,11 +56,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # 单节点训练示例
 ./tools/dist_train.sh configs/ours/yolo_world_l.py 8 --amp
 
-# SAVPE + Sparsemax训练 (feature/savpe-sparsemax-integration分支)
-./tools/dist_train.sh configs/ours/yolo_world_l_savpe_sparsemax.py 8 --amp
+# SAVPE + Sparsemax训练 (已合并到master)
+./tools/dist_train.sh configs_old/ours/yolo_world_l_savpe_sparsemax.py 8 --amp
 
 # SAVPE + Sparsemax多尺度训练 (推荐，适合大目标检测)
-./tools/dist_train.sh configs/ours/yolo_world_l_savpe_sparsemax_multiscale.py 8 --amp
+./tools/dist_train.sh configs_old/ours/yolo_world_l_savpe_sparsemax_multiscale.py 8 --amp
+
+# 基础17类训练 (新配置)
+./tools/dist_train.sh configs/ours/yolo_world_l_with_base.py 8 --amp
+
+# 显存优化版本 (find_unused_parameters=False)
+./tools/dist_train.sh configs/ours/yolo_world_l_with_base_optimized.py 8 --amp
 
 # 直接训练（单GPU）
 python tools/train.py <配置文件> --work-dir <输出目录>
@@ -195,7 +225,7 @@ python tools/extract_text_features.py \
    - **统一negative类别**: 支持将不同数据集的negative类别（normal、NILM、Negative samples）映射到统一的"normal"特征，确保训练和测试时语义一致
    - **class_name_mapping**: 可选的运行时类别名映射机制
 
-6. **SAVPE编码器** (`yolo_world/models/layers/savpe_encoder.py`, feature分支):
+6. **SAVPE编码器** (`yolo_world/models/layers/savpe_encoder.py`):
    - 从backbone多尺度特征(P3, P4, P5)提取双输出视觉表示
    - Semantic Branch: 多尺度卷积提取语义特征
    - Activation Branch: 生成16组分组激活权重
@@ -203,18 +233,18 @@ python tools/extract_text_features.py \
    - 输出2: visual_guidance [B, 512, H/8, W/8] - 增强PAFPN特征
    - 参数量: ~400K (轻量级设计)
 
-7. **Sparsemax文本聚合器** (`yolo_world/models/layers/sparsemax_aggregator.py`, feature分支):
+7. **Sparsemax文本聚合器** (`yolo_world/models/layers/sparsemax_aggregator.py`):
    - 稀疏文本聚合，选择性激活最相关的描述
    - 支持三种激活函数: Sparsemax (高度稀疏), Entmax-1.5 (中等), Softmax (baseline)
    - 逐类别计算相似度和权重，避免跨类别竞争
    - 支持可变长度描述输入 (通过padding和mask机制)
    - 返回聚合结果和稀疏权重 (用于可视化和分析)
 
-8. **Visual-Guided PAFPN** (`yolo_world/models/necks/visual_guided_pafpn.py`, feature分支):
+8. **Visual-Guided PAFPN** (`yolo_world/models/necks/visual_guided_pafpn.py`):
    - 继承YOLOWorldPAFPN，增加visual_guidance增强
    - VisualGuidanceAdapter: 门控融合机制 (gate = Sigmoid(Conv(visual_guidance)))
    - 单尺度版本: 仅增强P3 (49K参数)
-   - 多尺度版本: 增强P3+P4+P5 (309K参数，推荐)
+   - 多尺度版本 (`multi_scale_visual_guided_pafpn.py`): 增强P3+P4+P5 (309K参数，推荐)
 
 ### 关键特性
 
@@ -227,10 +257,10 @@ python tools/extract_text_features.py \
 - **预计算文本特征**: 显存减少2-4GB，训练速度提升20-30%
 - **重参数化**: 通过嵌入词汇支持高效推理
 - **内存优化**: 解决了训练中的内存问题
-- **SAVPE视觉提示编码** (feature分支): 从backbone特征自动提取双输出视觉表示
+- **SAVPE视觉提示编码**: 从backbone特征自动提取双输出视觉表示
   - visual_condition: 引导Sparsemax文本聚合
   - visual_guidance: 增强PAFPN中的P3/P4/P5特征
-- **Sparsemax稀疏文本聚合** (feature分支): 从每类别的多个描述中选择性激活最相关的1-2个，产生70-80%稀疏权重
+- **Sparsemax稀疏文本聚合**: 从每类别的多个描述中选择性激活最相关的1-2个，产生70-80%稀疏权重
 
 ## 配置系统
 
@@ -243,53 +273,47 @@ python tools/extract_text_features.py \
 - **`configs/ours_new/`**: ⚠️ **重要：不要删除！** 新版配置，包含图像条件适配器等特性，特意保留
 - `configs/segmentation/`: 分割模型配置
 
-### 主要配置文件:
+### 当前主要配置文件 (configs/ours/):
 
-1. **`configs/ours/yolo_world_l.py`** (冻结文本编码器):
-   - 支持24种医学细胞类型检测
+1. **`yolo_world_l_with_base.py`** (17类基础配置):
+   - 支持17种基础医学细胞类型检测
    - 冻结CLIP文本编码器参数，适用于快速微调
    - 使用学习率5e-5，每GPU批次大小3
+   - find_unused_parameters=True (占用额外显存)
 
-2. **`configs/ours/yolo_world_l_with_text.py`** (训练文本编码器):
-   - 训练CLIP文本编码器参数，获得更好的文本理解
-   - 内存占用更优化
+2. **`yolo_world_l_with_base_optimized.py`** (显存优化版):
+   - 与基础配置相同，但优化了显存使用
+   - **关键优化**: find_unused_parameters=False
+   - 显存减少约500MB，训练速度略有提升
+   - 推荐用于显存受限环境
 
-3. **`configs/ours/yolo_world_l_with_llama.py`** (LLaMA文本编码器):
-   - 使用LLaMA-7B作为文本编码器
-   - 更强的语言理解能力，特别适合中文
-   - 学习率5e-5，batch size 1（内存需求大）
+3. **`yolo_world_l_with_base_train_text.py`** (训练文本编码器):
+   - 17类配置，同时训练文本编码器
+   - 文本编码器学习率: base_lr * 0.01
+   - 更好的文本适应性，但需要更多显存
 
-4. **`configs/ours/yolo_world_l_static_features.py`** (预计算特征):
-   - 使用预计算的文本特征，显著降低显存占用（减少2-4GB）
-   - 训练速度提升20-30%
-   - 保持完全兼容性和精度
+4. **`yolo_world_l_with_tbs.py`** (TBS数据集配置):
+   - 专门针对TBS细胞学数据集优化
+   - 支持自定义类别映射
 
-5. **`configs/ours/yolo_world_l_direct_static.py`** (直接静态特征):
-   - 完全不加载CLIP编码器，彻底节省显存
-   - 适用于显存严重不足的环境
+### 历史配置文件 (configs_old/ours/):
 
-6. **`configs/ours/yolo_world_l_with_lora.py`** (LoRA微调):
-   - 使用LoRA适配器进行高效参数微调
-   - 大幅减少可训练参数数量
+5. **`yolo_world_l_savpe_sparsemax.py`** (SAVPE + Sparsemax):
+   - SAVPE视觉提示编码器 (双输出设计)
+   - Sparsemax稀疏文本聚合 (70-80%稀疏权重)
+   - Visual-Guided PAFPN仅增强P3特征
+   - 需要entmax库: `pip install entmax`
 
-7. **`configs/ours/yolo_world_l_with_conch.py`** (Conch病理学模型):
-   - 使用Conch (CONtrastive learning from Captions for Histopathology) 作为文本编码器
-   - 专门针对病理学图像优化的视觉-语言模型
-   - **需要Python 3.9环境**: 使用 `conda activate yolo-world-py39` 激活环境
-   - 训练命令: `./tools/dist_train.sh configs/ours/yolo_world_l_with_conch.py 8 --amp`
+6. **`yolo_world_l_savpe_sparsemax_multiscale.py`** (多尺度版本):
+   - SAVPE + Sparsemax的多尺度增强版
+   - Visual-Guided PAFPN增强P3+P4+P5所有尺度
+   - 适合大目标为主的数据集 (91.7%为大目标)
+   - 预期mAP提升: +1.3~3.3%
 
-8. **`configs/ours/yolo_world_l_savpe_sparsemax.py`** (SAVPE + Sparsemax, feature分支):
-   - 启用SAVPE视觉提示编码器 (双输出: visual_condition + visual_guidance)
-   - 使用Sparsemax稀疏文本聚合替代简单平均
-   - Visual-Guided PAFPN仅增强P3特征 (适合小目标为主的数据集)
-   - 学习率1e-4，batch size 4，需要entmax库: `pip install entmax`
-   - **参数量**: SAVPE ~400K, P3 Adapter ~49K
-
-9. **`configs/ours/yolo_world_l_savpe_sparsemax_multiscale.py`** (多尺度增强, 推荐):
-   - 与配置8相同，但Visual-Guided PAFPN增强P3+P4+P5所有尺度
-   - **适合大目标为主的数据集** (本项目数据集91.7%为大目标)
-   - **参数量**: SAVPE ~400K, 3个Adapters ~309K
-   - 预期mAP提升: +1.3~3.3% (相比baseline)
+7. **其他编码器配置**:
+   - `yolo_world_l_with_conch.py`: Conch病理学模型 (需Python 3.9)
+   - `yolo_world_l_with_qwen_0.5b.py`: Qwen轻量级中文编码器
+   - `yolo_world_l_precomputed_*.py`: 各种预计算特征配置
 
 ## 支持的医学细胞类型
 
@@ -303,16 +327,27 @@ python tools/extract_text_features.py \
   - ⚠️ **注意**: "respiratory tract-Suspicious for Malignancy" 已从24类配置中移除
 - **其他**: vaginalis, monilia (2类)
 
-## 数据管道
+## 数据组织
 
-1. **训练数据**: 
-   - 支持多种数据集格式（COCO、LVIS、Objects365）
-   - 处理检测和定位数据
-   - 训练期间集成文本提示
+### 数据集位置
+- **训练/测试数据**: `/root/datasets/all_5/`
+  - `train_base.json`: 17类基础训练集
+  - `test_base.json`: 17类测试集
+  - `images/train/`: 训练图像
+  - `images/test/`: 测试图像
 
-2. **数据预处理器** (`yolo_world/models/data_preprocessors/data_preprocessor.py`):
-   - 处理图像预处理和文本标记化
-   - 管理多模态数据对齐
+### 文本定义
+- **当前文本定义** (`data/`):
+  - `text/base_classes.json`: 17类基础类别
+  - `text/novel_classes.json`: 7类新颖类别
+  - `tbs/base_classes.json`: TBS数据集基础类别
+  - `tbs/novel_classes.json`: TBS数据集新颖类别
+
+### 数据管道
+1. **MultiModalDataset**: 多模态数据集包装器
+2. **RandomLoadText**: 动态加载文本提示
+3. **YOLOv5CocoDataset**: COCO格式数据处理
+4. **数据预处理器**: 处理图像预处理和文本标记化
 
 ## 模型变体
 
@@ -355,7 +390,7 @@ python tools/extract_text_features.py \
 - MMCV == 2.0.0
 - Transformers（用于文本处理，支持LLaMA）
 - OpenCV（用于图像处理）
-- **entmax** (feature/savpe-sparsemax-integration分支): `pip install entmax` (用于Sparsemax聚合)
+- **entmax**: `pip install entmax` (用于Sparsemax聚合)
 
 ### Conch环境 (Python 3.9, conda env: yolo-world-py39)
 ⚠️ **重要**: 使用Conch配置时必须使用Python 3.9环境
@@ -404,13 +439,17 @@ conda activate yolo-world-py39
    - 包含图像条件适配器 (image conditioned adapter) 等新特性
    - `yolo_world_l_img_conditioned.py` - 图像条件检测配置
 
-3. **`setup_py39_env.sh`**
-   - Python 3.9环境自动安装脚本
-   - 用于Conch模型集成，不要删除
+3. **`configs_old/`**
+   - 包含历史配置文件和SAVPE/Sparsemax实现
+   - 保留用于参考和兼容性
+
+4. **`data_old/`**
+   - 历史数据文件和文本定义
+   - 保留用于向后兼容
 
 ## 最近改进和优化
 
-### SAVPE + Sparsemax集成 (feature/savpe-sparsemax-integration分支, 最新)
+### SAVPE + Sparsemax集成 (已合并到master)
 - **完整集成SAVPE编码器**: 从backbone特征自动提取双输出视觉表示
   - visual_condition [B, 512]: L2归一化全局条件向量，引导文本聚合
   - visual_guidance [B, 512, H/8, W/8]: 空间语义特征图，增强PAFPN
@@ -424,8 +463,8 @@ conda activate yolo-world-py39
 - **完整的多模态数据流**: 图像→SAVPE→条件→Sparsemax→聚合→增强→检测
 - **新增依赖**: entmax库 (`pip install entmax`)
 - **配置文件**:
-  - `configs/ours/yolo_world_l_savpe_sparsemax.py` (单尺度)
-  - `configs/ours/yolo_world_l_savpe_sparsemax_multiscale.py` (多尺度，推荐)
+  - `configs_old/ours/yolo_world_l_savpe_sparsemax.py` (单尺度)
+  - `configs_old/ours/yolo_world_l_savpe_sparsemax_multiscale.py` (多尺度，推荐)
 - **预期性能**: mAP提升1.3-3.3%
 - **详细文档**: [docs/SAVPE_SPARSEMAX_INTEGRATION.md](docs/SAVPE_SPARSEMAX_INTEGRATION.md)
 
@@ -468,6 +507,42 @@ conda activate yolo-world-py39
 - 动态类别数量支持（训练24类，测试可变）
 - 文本编码器冻结/训练的灵活配置
 - 学习率调度和权重衰减优化
+
+## 开发工作流
+
+### 添加新的文本编码器
+1. 在 `yolo_world/models/backbones/mm_backbone.py` 中创建新的Backbone类
+2. 继承 `BaseModule` 并实现 `forward()` 方法
+3. 在配置文件中使用新的text_model
+4. 参考 `ConchLanguageBackbone` 或 `HuggingCLIPLanguageBackbone` 实现
+
+### 调试显存问题
+```bash
+# 监控显存
+watch -n 0.5 nvidia-smi
+
+# 使用更小的batch size
+train_batch_size_per_gpu = 1
+
+# 启用混合精度
+./tools/dist_train.sh <config> 8 --amp
+
+# 使用梯度累积
+accumulative_counts = 4
+```
+
+### 评估模型性能
+```bash
+# 单个检查点评估
+python tools/test.py <config> <checkpoint>
+
+# 批量评估
+python tools/batch_evaluate.py \
+    --config yolo_world_l_with_base \
+    --datasets test_base \
+    --gpu-count 8 \
+    --output-log results.txt
+```
 
 ## 常见问题和解决方案
 
