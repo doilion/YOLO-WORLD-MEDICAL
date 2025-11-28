@@ -30,6 +30,7 @@ weights/
 pretrained_models/
 work_dir/
 work_dir_old/
+work-dir_old/
 work_dirs/
 test111/
 test1111/
@@ -111,3 +112,14 @@ overview.md
 plan.md
 *.backup
 *.bak
+
+# Distributed test temp directory
+.dist_test/
+
+# Temporary summary files
+*_SUMMARY.md
+*_GUIDE.md
+*_UPGRADE.md
+*_README.md
+problem.md
+QUICK_START*.md
