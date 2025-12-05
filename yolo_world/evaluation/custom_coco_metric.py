@@ -42,7 +42,10 @@ class ExcludeClassCocoMetric(CocoMetric):
     2. 从结果文件和评估过程中彻底移除该类别
 
     Args:
-        exclude_class_id (int or str): 要排除的类别ID或名称
+        exclude_class_id (int, str, list): 要排除的类别ID或名称，支持单个或多个
+            - int: 单个类别内部索引
+            - str: 单个类别名称
+            - list: 多个类别ID或名称的列表
         replace_with_second_best (bool): 是否用次优类别替换排除类别的预测
         *args, **kwargs: CocoMetric的其他参数
     """
@@ -52,10 +55,22 @@ class ExcludeClassCocoMetric(CocoMetric):
         kwargs['classwise'] = True
         super().__init__(*args, **kwargs)
 
-        # 可以接受类别ID或类别名称
-        self.exclude_class_id = exclude_class_id
+        # 支持单个或多个类别排除
+        if isinstance(exclude_class_id, (int, str)):
+            self.exclude_class_ids_input = [exclude_class_id]
+        else:
+            self.exclude_class_ids_input = list(exclude_class_id)
+
+        # 存储解析后的排除信息（内部索引和COCO ID）
+        self.exclude_class_ids = []  # 内部索引列表
+        self.exclude_class_names = []  # 类别名称列表
+        self.exclude_coco_ids = []  # COCO ID列表
+
+        # 兼容旧API
+        self.exclude_class_id = None
         self.exclude_class_name = None
         self.exclude_coco_id = None
+
         self.replace_with_second_best = replace_with_second_best
         self.logger = MMLogger.get_current_instance()
 
@@ -70,7 +85,7 @@ class ExcludeClassCocoMetric(CocoMetric):
         self.use_mp_eval = False
 
         self.logger.info(
-            f'创建排除类别评估器，排除类别ID/名称: {exclude_class_id}, 替换为次优: {replace_with_second_best}')
+            f'创建排除类别评估器，排除类别ID/名称: {self.exclude_class_ids_input}, 替换为次优: {replace_with_second_best}')
 
     def prepare(self):
         """准备评估，打印必要信息并设置排除类别的信息"""
@@ -98,45 +113,59 @@ class ExcludeClassCocoMetric(CocoMetric):
                     cat_name = self._coco_api.cats[coco_id]['name']
                     self.logger.info(f"内部索引: {internal_idx}, COCO ID: {coco_id}, 类别名称: {cat_name}")
 
-        # 如果exclude_class_id是字符串，尝试查找对应的类别ID
-        if isinstance(self.exclude_class_id, str):
-            if hasattr(self, 'dataset_meta') and 'classes' in self.dataset_meta:
-                class_names = self.dataset_meta['classes']
-                try:
-                    internal_idx = class_names.index(self.exclude_class_id)
-                    self.exclude_class_name = self.exclude_class_id
+        # 解析所有要排除的类别
+        self.exclude_class_ids = []
+        self.exclude_class_names = []
+        self.exclude_coco_ids = []
 
-                    # 如果有cat_ids映射，找到对应的COCO ID
-                    if self.cat_ids is not None:
-                        coco_id = self.cat_ids[internal_idx]
-                        self.logger.info(
-                            f'类别名称 "{self.exclude_class_name}" 对应的内部索引为 {internal_idx}, COCO ID为 {coco_id}')
-                        # 保存内部索引和COCO ID
-                        self.exclude_class_id = internal_idx
-                        self.exclude_coco_id = coco_id
-                    else:
-                        self.exclude_class_id = internal_idx
-                        self.logger.info(f'类别名称 "{self.exclude_class_name}" 对应的内部索引为 {internal_idx}')
-                except ValueError:
-                    self.logger.error(f'找不到类别名称 "{self.exclude_class_id}"，请检查类别名称是否正确')
-                    raise ValueError(f'类别名称 "{self.exclude_class_id}" 不在dataset_meta中')
+        for exclude_input in self.exclude_class_ids_input:
+            if isinstance(exclude_input, str):
+                # 字符串类型，通过名称查找
+                if hasattr(self, 'dataset_meta') and 'classes' in self.dataset_meta:
+                    class_names = self.dataset_meta['classes']
+                    try:
+                        internal_idx = class_names.index(exclude_input)
+                        self.exclude_class_ids.append(internal_idx)
+                        self.exclude_class_names.append(exclude_input)
+
+                        if self.cat_ids is not None:
+                            coco_id = self.cat_ids[internal_idx]
+                            self.exclude_coco_ids.append(coco_id)
+                            self.logger.info(
+                                f'类别名称 "{exclude_input}" 对应的内部索引为 {internal_idx}, COCO ID为 {coco_id}')
+                        else:
+                            self.logger.info(f'类别名称 "{exclude_input}" 对应的内部索引为 {internal_idx}')
+                    except ValueError:
+                        self.logger.warning(f'找不到类别名称 "{exclude_input}"，跳过该类别')
+                else:
+                    self.logger.warning(f"没有类别名称信息，无法解析类别名称 {exclude_input}")
             else:
-                self.logger.error("没有类别名称信息，无法解析类别名称")
-                raise ValueError("没有类别名称信息，无法解析类别名称")
-        else:
-            # 如果直接提供的是内部索引，尝试找到对应的COCO ID和类别名称
-            if hasattr(self, 'dataset_meta') and 'classes' in self.dataset_meta:
-                if 0 <= self.exclude_class_id < len(self.dataset_meta['classes']):
-                    self.exclude_class_name = self.dataset_meta['classes'][self.exclude_class_id]
-                    if self.cat_ids is not None:
-                        self.exclude_coco_id = self.cat_ids[self.exclude_class_id]
+                # 整数类型，直接作为内部索引
+                internal_idx = exclude_input
+                self.exclude_class_ids.append(internal_idx)
+
+                if hasattr(self, 'dataset_meta') and 'classes' in self.dataset_meta:
+                    if 0 <= internal_idx < len(self.dataset_meta['classes']):
+                        class_name = self.dataset_meta['classes'][internal_idx]
+                        self.exclude_class_names.append(class_name)
+                        if self.cat_ids is not None:
+                            coco_id = self.cat_ids[internal_idx]
+                            self.exclude_coco_ids.append(coco_id)
+                            self.logger.info(
+                                f'内部索引 {internal_idx} 对应类别名称 "{class_name}", COCO ID为 {coco_id}')
+
+        # 兼容旧API（单个类别的情况）
+        if len(self.exclude_class_ids) > 0:
+            self.exclude_class_id = self.exclude_class_ids[0]
+            self.exclude_class_name = self.exclude_class_names[0] if self.exclude_class_names else None
+            self.exclude_coco_id = self.exclude_coco_ids[0] if self.exclude_coco_ids else None
 
         # 标记为已准备
         self.prepared = True
 
         # 确认最终的排除信息
         self.logger.info(
-            f"最终确认的排除类别信息 - 内部索引: {self.exclude_class_id}, COCO ID: {self.exclude_coco_id}, 类别名称: {self.exclude_class_name}")
+            f"最终确认的排除类别信息 - 内部索引: {self.exclude_class_ids}, COCO IDs: {self.exclude_coco_ids}, 类别名称: {self.exclude_class_names}")
 
     def process(self, _data_batch, data_samples):
         """处理一批次的数据和预测结果，排除特定类别的实例"""
@@ -181,8 +210,10 @@ class ExcludeClassCocoMetric(CocoMetric):
             scores = pred['scores'].cpu().numpy()
             bboxes = pred['bboxes'].cpu().numpy()
 
-            # 找出不是排除类别的预测
-            keep_indices = labels != self.exclude_class_id
+            # 找出不是排除类别的预测（支持多个排除类别）
+            keep_indices = np.ones(len(labels), dtype=bool)
+            for exc_id in self.exclude_class_ids:
+                keep_indices &= (labels != exc_id)
 
             # 过滤预测结果
             labels_filtered = labels[keep_indices]
@@ -219,7 +250,8 @@ class ExcludeClassCocoMetric(CocoMetric):
                 filtered_instances = []
 
                 for instance in instances:
-                    if instance['bbox_label'] != self.exclude_class_id:
+                    # 支持多个排除类别
+                    if instance['bbox_label'] not in self.exclude_class_ids:
                         filtered_instances.append(instance)
 
                 gt['anns'] = filtered_instances
@@ -243,8 +275,8 @@ class ExcludeClassCocoMetric(CocoMetric):
 
             # bbox结果
             for i, label in enumerate(labels):
-                # 跳过排除的类别
-                if label == self.exclude_class_id:
+                # 跳过排除的类别（支持多个）
+                if label in self.exclude_class_ids:
                     continue
 
                 # 检查标签是否在有效范围内
@@ -275,8 +307,8 @@ class ExcludeClassCocoMetric(CocoMetric):
             masks = result['masks']
             mask_scores = result.get('mask_scores', scores)
             for i, label in enumerate(labels):
-                # 跳过排除的类别
-                if label == self.exclude_class_id:
+                # 跳过排除的类别（支持多个）
+                if label in self.exclude_class_ids:
                     continue
 
                 # 检查标签是否在有效范围内
@@ -289,11 +321,8 @@ class ExcludeClassCocoMetric(CocoMetric):
                 data['bbox'] = self.xyxy2xywh(bboxes[i])
                 data['score'] = float(mask_scores[i])
 
-                # 同上，处理标签映射
-                if label >= self.exclude_class_id:
-                    coco_cat_id = self.cat_ids[label]
-                else:
-                    coco_cat_id = self.cat_ids[label]
+                # 获取COCO类别ID
+                coco_cat_id = self.cat_ids[label]
 
                 data['category_id'] = coco_cat_id
                 if isinstance(masks[i]['counts'], bytes):
@@ -420,8 +449,8 @@ class ExcludeClassCocoMetric(CocoMetric):
                 coco_eval = COCOeval(self._coco_api, coco_dt, iou_type)
 
             # 设置参数
-            # 排除特定类别ID - 非常重要
-            filtered_cat_ids = [cat_id for cat_id in self.cat_ids if cat_id != self.exclude_coco_id]
+            # 排除特定类别ID - 非常重要（支持多个排除类别）
+            filtered_cat_ids = [cat_id for cat_id in self.cat_ids if cat_id not in self.exclude_coco_ids]
             coco_eval.params.catIds = filtered_cat_ids
 
             coco_eval.params.imgIds = self.img_ids
@@ -461,17 +490,13 @@ class ExcludeClassCocoMetric(CocoMetric):
                 if self.classwise:
                     precisions = coco_eval.eval['precision']
 
-                    # 由于我们排除了一个类别，需要调整类别对应关系
+                    # 由于我们排除了类别，需要调整类别对应关系（支持多个排除类别）
                     results_per_category = []
-                    cat_ids_no_excluded = [cat_id for cat_id in self.cat_ids if cat_id != self.exclude_coco_id]
+                    cat_ids_no_excluded = [cat_id for cat_id in self.cat_ids if cat_id not in self.exclude_coco_ids]
 
                     for idx, cat_id in enumerate(cat_ids_no_excluded):
                         # 在COCO API中查找类别名称
                         nm = self._coco_api.loadCats(cat_id)[0]
-
-                        # 如果是我们要排除的类别，跳过
-                        if cat_id == self.exclude_coco_id:
-                            continue
 
                         # 获取该类别的precision
                         precision = precisions[:, :, idx, 0, -1]
