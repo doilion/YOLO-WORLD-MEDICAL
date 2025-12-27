@@ -3165,3 +3165,231 @@ class BiomedCLIPLanguageBackbone(BaseModule):
         """Set training mode."""
         super().train(mode)
         self._freeze_modules()
+
+
+# --------------- Hierarchical BiomedCLIP -----------------
+@MODELS.register_module()
+class HierarchicalBiomedCLIPLanguageBackbone(BaseModule):
+    """BiomedCLIP with hierarchical attribute fusion for medical text.
+
+    Encodes structured medical text descriptions with 4 attribute types:
+    - morphology: Cell shape and structure
+    - nuclear: Nucleus characteristics
+    - cytoplasm: Cytoplasm features
+    - key_features: Diagnostic key features
+
+    Uses cross-attention to fuse attribute embeddings into a single class embedding.
+
+    Args:
+        model_name (str): BiomedCLIP model name on HuggingFace Hub.
+        frozen_modules (Sequence[str]): Modules to freeze. Default ('all',).
+        num_attr_types (int): Number of attribute types. Default 4.
+        embed_dim (int): Embedding dimension. Default 512.
+        num_heads (int): Number of attention heads. Default 8.
+        dropout (float): Dropout rate in fusion layers. Default 0.1.
+        residual_alpha (float): Initial residual weight. Default 0.3.
+        freeze_fusion (bool): Whether to freeze fusion layers. Default False.
+        init_cfg (OptMultiConfig): Initialization config.
+
+    Input Format:
+        text: List[List[List[str]]]
+            - Outer list: batch
+            - Middle list: classes (num_classes)
+            - Inner list: 4 attribute descriptions
+
+    Output:
+        txt_feats: Tensor [B, num_classes, 512]
+    """
+
+    def __init__(self,
+                 model_name: str = 'hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224',
+                 frozen_modules: Sequence[str] = ('all',),
+                 num_attr_types: int = 4,
+                 embed_dim: int = 512,
+                 num_heads: int = 8,
+                 dropout: float = 0.1,
+                 residual_alpha: float = 0.3,
+                 freeze_fusion: bool = False,
+                 init_cfg: OptMultiConfig = None) -> None:
+        super().__init__(init_cfg=init_cfg)
+
+        if not OPEN_CLIP_AVAILABLE:
+            raise ImportError(
+                'open_clip is not available. Please install: pip install open_clip_torch>=2.23.0'
+            )
+
+        self.num_attr_types = num_attr_types
+        self.embed_dim = embed_dim
+        self.frozen_modules = frozen_modules
+        self.freeze_fusion = freeze_fusion
+
+        # ========== BiomedCLIP Backbone (frozen) ==========
+        self.model, _ = open_clip.create_model_from_pretrained(model_name)
+        self.tokenizer = open_clip.get_tokenizer(model_name)
+        self._freeze_biomedclip()
+
+        # ========== Hierarchical Fusion Module (learnable) ==========
+        # 1. Attribute type embeddings [4, 512]
+        self.attr_type_embed = nn.Embedding(num_attr_types, embed_dim)
+
+        # 2. Learnable fusion query (class prototype, like CLS token)
+        self.fusion_query = nn.Parameter(torch.randn(1, 1, embed_dim) * 0.02)
+
+        # 3. Cross-attention for attribute fusion
+        self.cross_attn = nn.MultiheadAttention(
+            embed_dim=embed_dim,
+            num_heads=num_heads,
+            dropout=dropout,
+            batch_first=True
+        )
+
+        # 4. Layer normalization
+        self.norm1 = nn.LayerNorm(embed_dim)
+        self.norm2 = nn.LayerNorm(embed_dim)
+
+        # 5. Output projection with residual
+        self.output_proj = nn.Sequential(
+            nn.Linear(embed_dim, embed_dim * 4),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(embed_dim * 4, embed_dim),
+            nn.Dropout(dropout)
+        )
+
+        # 6. Learnable residual weight
+        self.alpha = nn.Parameter(torch.tensor(residual_alpha))
+
+        # Initialize fusion layers
+        self._init_fusion_weights()
+
+        if freeze_fusion:
+            self._freeze_fusion_layers()
+
+    def _freeze_biomedclip(self):
+        """Freeze BiomedCLIP parameters."""
+        if len(self.frozen_modules) > 0 and self.frozen_modules[0] == 'all':
+            self.model.eval()
+            for param in self.model.parameters():
+                param.requires_grad = False
+
+    def _init_fusion_weights(self):
+        """Initialize fusion module weights with small values."""
+        nn.init.normal_(self.attr_type_embed.weight, std=0.02)
+        nn.init.xavier_uniform_(self.cross_attn.in_proj_weight, gain=0.1)
+        nn.init.xavier_uniform_(self.cross_attn.out_proj.weight, gain=0.1)
+        nn.init.zeros_(self.cross_attn.out_proj.bias)
+
+        for m in self.output_proj:
+            if isinstance(m, nn.Linear):
+                nn.init.xavier_uniform_(m.weight, gain=0.1)
+                nn.init.zeros_(m.bias)
+
+    def _freeze_fusion_layers(self):
+        """Optionally freeze fusion layers."""
+        for param in self.attr_type_embed.parameters():
+            param.requires_grad = False
+        self.fusion_query.requires_grad = False
+        for param in self.cross_attn.parameters():
+            param.requires_grad = False
+        for param in self.norm1.parameters():
+            param.requires_grad = False
+        for param in self.norm2.parameters():
+            param.requires_grad = False
+        for param in self.output_proj.parameters():
+            param.requires_grad = False
+        self.alpha.requires_grad = False
+
+    def forward(self, text: List[List[List[str]]]) -> Tensor:
+        """Forward pass with hierarchical fusion.
+
+        Args:
+            text: Nested list [batch][num_classes][4 attributes]
+                  Each class has exactly 4 attribute descriptions.
+
+        Returns:
+            txt_feats: [B, num_classes, 512]
+        """
+        # ========== Step 1: Parse input structure ==========
+        batch_size = len(text)
+        num_classes = len(text[0])
+
+        # Flatten all descriptions for efficient encoding
+        all_descriptions = []
+        for batch_texts in text:
+            for class_attrs in batch_texts:
+                # Each class should have exactly num_attr_types descriptions
+                if isinstance(class_attrs, list) and len(class_attrs) == self.num_attr_types:
+                    all_descriptions.extend(class_attrs)
+                elif isinstance(class_attrs, list) and len(class_attrs) > 0:
+                    # Fallback: pad or truncate to num_attr_types
+                    attrs = class_attrs[:self.num_attr_types]
+                    while len(attrs) < self.num_attr_types:
+                        attrs.append(attrs[-1])  # Repeat last
+                    all_descriptions.extend(attrs)
+                else:
+                    # Single description: replicate
+                    desc = class_attrs[0] if isinstance(class_attrs, list) else str(class_attrs)
+                    all_descriptions.extend([desc] * self.num_attr_types)
+
+        # ========== Step 2: BiomedCLIP Encoding (frozen) ==========
+        tokens = self.tokenizer(all_descriptions)
+        device = next(self.model.parameters()).device
+        tokens = tokens.to(device)
+
+        with torch.no_grad():
+            attr_embeds = self.model.encode_text(tokens)  # [B*C*4, 512]
+            attr_embeds = attr_embeds / attr_embeds.norm(dim=-1, keepdim=True)
+
+        # ========== Step 3: Reshape to [B, num_classes, 4, 512] ==========
+        attr_embeds = attr_embeds.reshape(
+            batch_size, num_classes, self.num_attr_types, self.embed_dim)
+
+        # ========== Step 4: Add attribute type embeddings ==========
+        # [1, 1, 4, 512] - broadcast to all batches and classes
+        attr_type_emb = self.attr_type_embed.weight.unsqueeze(0).unsqueeze(0)
+        attr_embeds = attr_embeds + attr_type_emb
+
+        # ========== Step 5: Cross-attention fusion (per class) ==========
+        # Reshape for attention: [B*num_classes, 4, 512]
+        attr_flat = attr_embeds.reshape(
+            batch_size * num_classes, self.num_attr_types, self.embed_dim)
+
+        # Expand fusion query: [B*num_classes, 1, 512]
+        query = self.fusion_query.expand(batch_size * num_classes, -1, -1)
+
+        # Cross-attention: query attends to attribute embeddings
+        query_normed = self.norm1(query)
+        attr_normed = self.norm1(attr_flat)
+
+        fused, attn_weights = self.cross_attn(
+            query=query_normed,
+            key=attr_normed,
+            value=attr_flat,  # Use unnormalized values
+            need_weights=False
+        )  # fused: [B*C, 1, 512]
+
+        # Remove singleton dimension
+        fused = fused.squeeze(1)  # [B*C, 512]
+
+        # ========== Step 6: Output projection with residual ==========
+        fused_normed = self.norm2(fused)
+        proj_out = self.output_proj(fused_normed)
+
+        # Residual: blend with mean of attribute embeddings
+        attr_mean = attr_flat.mean(dim=1)  # [B*C, 512]
+        output = self.alpha * proj_out + (1 - self.alpha) * attr_mean
+
+        # Final L2 normalization
+        output = output / output.norm(dim=-1, keepdim=True)
+
+        # ========== Step 7: Reshape to [B, num_classes, 512] ==========
+        txt_feats = output.reshape(batch_size, num_classes, self.embed_dim)
+
+        return txt_feats
+
+    def train(self, mode=True):
+        """Set training mode while keeping BiomedCLIP frozen."""
+        super().train(mode)
+        self._freeze_biomedclip()
+        if self.freeze_fusion:
+            self._freeze_fusion_layers()

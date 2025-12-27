@@ -311,3 +311,199 @@ class LoadText:
         results['texts'] = texts_2d # 这里修改了 保证这是2d的
 
         return results
+
+
+@TRANSFORMS.register_module()
+class HierarchicalRandomLoadText:
+    """层次化随机加载文本转换器 - 用于训练
+
+    处理结构化医学文本描述，每个类别有4种属性描述：
+    - morphology: 细胞形态
+    - nuclear: 细胞核特征
+    - cytoplasm: 细胞质特征
+    - key_features: 诊断关键特征
+
+    与 RandomLoadText 的区别：
+    - 每个类别保留全部 num_attr_types 个属性描述（不随机选择单个）
+    - 输出格式: [[attr1, attr2, attr3, attr4], [attr1, ...], ...]
+    """
+
+    def __init__(self,
+                 text_path: str = None,
+                 num_attr_types: int = 4,
+                 num_neg_samples: Tuple[int, int] = (80, 80),
+                 max_num_samples: int = 80,
+                 padding_to_max: bool = False,
+                 padding_value: str = '') -> None:
+        self.num_attr_types = num_attr_types
+        self.num_neg_samples = num_neg_samples
+        self.max_num_samples = max_num_samples
+        self.padding_to_max = padding_to_max
+        self.padding_value = padding_value
+
+        if text_path is not None:
+            with open(text_path, 'r') as f:
+                self.class_texts = json.load(f)
+
+    def __call__(self, results: dict) -> dict:
+        """处理输入数据
+
+        Args:
+            results (dict): 包含图像和标注信息的字典
+
+        Returns:
+            dict: 处理后的数据字典，texts 为 [[4 attrs], [4 attrs], ...]
+        """
+        assert 'texts' in results or hasattr(self, 'class_texts'), (
+            'No texts found in results.')
+
+        class_texts = results.get(
+            'texts',
+            getattr(self, 'class_texts', None))
+
+        num_classes = len(class_texts)
+
+        # 确定标签字段名称
+        if 'gt_labels' in results:
+            gt_label_tag = 'gt_labels'
+        elif 'gt_bboxes_labels' in results:
+            gt_label_tag = 'gt_bboxes_labels'
+        else:
+            raise ValueError('No valid labels found in results.')
+
+        # 获取正样本标签
+        positive_labels = set(results[gt_label_tag])
+
+        if len(positive_labels) > self.max_num_samples:
+            positive_labels = set(random.sample(list(positive_labels),
+                                                k=self.max_num_samples))
+
+        # 计算负样本数量
+        num_neg_samples = min(
+            min(num_classes, self.max_num_samples) - len(positive_labels),
+            random.randint(*self.num_neg_samples))
+
+        # 构建负样本列表
+        candidate_neg_labels = []
+        for idx in range(num_classes):
+            if idx not in positive_labels:
+                candidate_neg_labels.append(idx)
+
+        negative_labels = random.sample(
+            candidate_neg_labels, k=num_neg_samples)
+
+        # 合并并随机打乱
+        sampled_labels = list(positive_labels) + list(negative_labels)
+        random.shuffle(sampled_labels)
+
+        # 创建标签映射
+        label2ids = {label: i for i, label in enumerate(sampled_labels)}
+
+        # 创建有效标签掩码
+        gt_valid_mask = np.zeros(len(results['gt_bboxes']), dtype=bool)
+
+        # 重映射标签
+        for idx, label in enumerate(results[gt_label_tag]):
+            if label in label2ids:
+                gt_valid_mask[idx] = True
+                results[gt_label_tag][idx] = label2ids[label]
+
+        # 过滤边界框和标签
+        results['gt_bboxes'] = results['gt_bboxes'][gt_valid_mask]
+        results[gt_label_tag] = results[gt_label_tag][gt_valid_mask]
+
+        # 处理实例信息
+        if 'instances' in results:
+            retaged_instances = []
+            for idx, inst in enumerate(results['instances']):
+                label = inst['bbox_label']
+                if label in label2ids:
+                    inst['bbox_label'] = label2ids[label]
+                    retaged_instances.append(inst)
+            results['instances'] = retaged_instances
+
+        # 为每个选定的类别生成层次化文本描述
+        texts = []
+        for label in sampled_labels:
+            cls_attrs = class_texts[label]
+
+            # 确保有 num_attr_types 个属性
+            if isinstance(cls_attrs, list) and len(cls_attrs) == self.num_attr_types:
+                texts.append(cls_attrs)
+            elif isinstance(cls_attrs, list) and len(cls_attrs) > 0:
+                # Fallback: 填充或截断
+                attrs = cls_attrs[:self.num_attr_types]
+                while len(attrs) < self.num_attr_types:
+                    attrs.append(attrs[-1])
+                texts.append(attrs)
+            else:
+                # 单个描述：复制
+                single = cls_attrs[0] if isinstance(cls_attrs, list) else str(cls_attrs)
+                texts.append([single] * self.num_attr_types)
+
+        # 填充到最大样本数
+        if self.padding_to_max:
+            num_valid_labels = len(positive_labels) + len(negative_labels)
+            num_padding = self.max_num_samples - num_valid_labels
+            if num_padding > 0:
+                # 每个填充类别添加 num_attr_types 个空描述
+                padding_attrs = [self.padding_value] * self.num_attr_types
+                texts.extend([padding_attrs] * num_padding)
+
+        results['texts'] = texts
+        return results
+
+
+@TRANSFORMS.register_module()
+class HierarchicalLoadText:
+    """层次化文本加载器 - 用于评估
+
+    直接加载层次化文本描述，不进行随机采样。
+    每个类别保留全部 num_attr_types 个属性描述。
+
+    输出格式: [[attr1, attr2, attr3, attr4], [attr1, ...], ...]
+    """
+
+    def __init__(self,
+                 text_path: str = None,
+                 num_attr_types: int = 4) -> None:
+        self.num_attr_types = num_attr_types
+
+        if text_path is not None:
+            with open(text_path, 'r') as f:
+                self.class_texts = json.load(f)
+
+    def __call__(self, results: dict) -> dict:
+        """处理输入数据
+
+        Args:
+            results (dict): 包含图像信息的字典
+
+        Returns:
+            dict: 处理后的数据字典，texts 为 [[4 attrs], [4 attrs], ...]
+        """
+        assert 'texts' in results or hasattr(self, 'class_texts'), (
+            'No texts found in results.')
+
+        class_texts = results.get(
+            'texts',
+            getattr(self, 'class_texts', None))
+
+        texts = []
+        for cls_attrs in class_texts:
+            # 确保有 num_attr_types 个属性
+            if isinstance(cls_attrs, list) and len(cls_attrs) == self.num_attr_types:
+                texts.append(cls_attrs)
+            elif isinstance(cls_attrs, list) and len(cls_attrs) > 0:
+                # Fallback: 填充或截断
+                attrs = cls_attrs[:self.num_attr_types]
+                while len(attrs) < self.num_attr_types:
+                    attrs.append(attrs[-1])
+                texts.append(attrs)
+            else:
+                # 单个描述：复制
+                single = cls_attrs[0] if isinstance(cls_attrs, list) else str(cls_attrs)
+                texts.append([single] * self.num_attr_types)
+
+        results['texts'] = texts
+        return results
