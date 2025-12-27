@@ -16,7 +16,8 @@ from .mm_backbone import (
     Llama32_1BLanguageBackbone,
     Llama32_3BLanguageBackbone,
     ConchLanguageBackbone,
-    ImageConditionedConchLanguageBackbone
+    ImageConditionedConchLanguageBackbone,
+    BiomedCLIPLanguageBackbone
 )
 
 from .precomputed_backbone import PrecomputedLanguageBackbone
@@ -45,6 +46,7 @@ __all__ = [
     'Llama32_3BLanguageBackbone',
     'ConchLanguageBackbone',
     'ImageConditionedConchLanguageBackbone',
+    'BiomedCLIPLanguageBackbone',
     'EnhancedMedicalCLIPAdapter',
     'MedicalTermAdapter',
     'OrganSpecificAdapter',

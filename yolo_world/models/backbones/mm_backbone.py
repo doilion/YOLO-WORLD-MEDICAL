@@ -25,6 +25,14 @@ try:
 except ImportError:
     print("Warning: Conch models not available. Please install conch: pip install conch-fork")
     CONCH_AVAILABLE = False
+
+# 条件导入open_clip (用于BiomedCLIP)
+try:
+    import open_clip
+    OPEN_CLIP_AVAILABLE = True
+except ImportError:
+    print("Warning: open_clip not available. Please install: pip install open_clip_torch")
+    OPEN_CLIP_AVAILABLE = False
 from transformers import DistilBertTokenizer, DistilBertModel, DistilBertConfig
 from transformers import GPT2Tokenizer, GPT2LMHeadModel, GPT2Config
 import torch.nn as nn
@@ -3060,5 +3068,100 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
 
     def train(self, mode=True):
         """设置训练模式"""
+        super().train(mode)
+        self._freeze_modules()
+
+
+# --------------- BiomedCLIP -----------------
+@MODELS.register_module()
+class BiomedCLIPLanguageBackbone(BaseModule):
+    """BiomedCLIP text encoder for biomedical domain.
+
+    Uses microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
+    - Text encoder: PubMedBERT (domain-specific, trained on 15M biomedical image-text pairs)
+    - Output dim: 512
+
+    Args:
+        model_name (str): HuggingFace model name or path.
+        frozen_modules (Sequence[str]): Modules to freeze. Use ('all',) to freeze all.
+        init_cfg (OptMultiConfig): Initialization config.
+    """
+
+    def __init__(self,
+                 model_name: str = 'hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224',
+                 frozen_modules: Sequence[str] = ('all',),
+                 init_cfg: OptMultiConfig = None) -> None:
+        super().__init__(init_cfg=init_cfg)
+
+        if not OPEN_CLIP_AVAILABLE:
+            raise ImportError(
+                'open_clip is not available. Please install: pip install open_clip_torch>=2.23.0'
+            )
+
+        self.frozen_modules = frozen_modules
+
+        # 加载模型和tokenizer
+        self.model, _ = open_clip.create_model_from_pretrained(model_name)
+        self.tokenizer = open_clip.get_tokenizer(model_name)
+        self._freeze_modules()
+
+    def forward(self, text: List[List[str]]) -> Tensor:
+        """Forward pass for text encoding.
+
+        Args:
+            text: Nested list of text descriptions.
+                  Format: [[class1_desc, class1_desc, ...], [class2_desc, ...], ...]
+
+        Returns:
+            Tensor: Text features of shape [batch_size, num_classes, 512]
+        """
+        num_per_batch = [len(t) for t in text]
+        assert max(num_per_batch) == min(num_per_batch), (
+            'number of sequences not equal in batch')
+
+        # 展平文本列表
+        flat_text = list(itertools.chain(*text))
+
+        # 处理混合类型输入
+        processed_text = []
+        for t in flat_text:
+            if isinstance(t, list) and len(t) > 0:
+                processed_text.append(t[0])
+            elif isinstance(t, str):
+                processed_text.append(t)
+            else:
+                processed_text.append(str(t))
+
+        # Tokenize
+        tokens = self.tokenizer(processed_text)
+        # 获取模型设备
+        device = next(self.model.parameters()).device
+        tokens = tokens.to(device)
+
+        # 编码 (冻结时用 no_grad)
+        if len(self.frozen_modules) > 0:
+            with torch.no_grad():
+                txt_feats = self.model.encode_text(tokens)
+        else:
+            txt_feats = self.model.encode_text(tokens)
+
+        # L2 归一化
+        txt_feats = txt_feats / txt_feats.norm(dim=-1, keepdim=True)
+
+        # Reshape: [total, 512] -> [batch_size, num_classes, 512]
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+        return txt_feats
+
+    def _freeze_modules(self):
+        """Freeze model parameters."""
+        if len(self.frozen_modules) == 0:
+            return
+        if self.frozen_modules[0] == 'all':
+            self.model.eval()
+            for param in self.model.parameters():
+                param.requires_grad = False
+
+    def train(self, mode=True):
+        """Set training mode."""
         super().train(mode)
         self._freeze_modules()

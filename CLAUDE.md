@@ -33,6 +33,10 @@ watch -n 0.5 nvidia-smi
 
 # 恢复训练
 ./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v2_base.py 8 --amp --resume
+
+# 代码检查
+pre-commit run --all-files
+flake8 yolo_world/ --max-line-length=79
 ```
 
 ## 数据集
@@ -63,8 +67,10 @@ watch -n 0.5 nvidia-smi
 **训练配置** (`configs/ours/`):
 - `yolo_world_l_tct_ngc_base.py` - TCT_NGC 23类训练 (V1)
 - `yolo_world_l_tct_ngc_v2_base.py` - TCT_NGC_V2 22类训练 (V2, 域划分)
+- `yolo_world_l_tct_ngc_v2_base_train_text.py` - V2 + 训练文本编码器
 - `yolo_world_l_tct_ngc_v3_base.py` - TCT_NGC 20类训练 (V3, 可检测性划分)
 - `yolo_world_l_with_base.py` - 17类基础训练
+- `yolo_world_l_with_base_train_text.py` - 17类 + 训练文本编码器
 
 **评估配置** (`configs/eval/`):
 - `yolo_world_l_tct_ngc_base_eval.py` / `novel_eval.py` - V1评估
@@ -139,6 +145,18 @@ accumulative_counts = 2  # 有效batch = 8×8×2 = 128
 - **Conch编码器**: 病理学专用 (需Python 3.9)
 
 详见 `docs/SAVPE_SPARSEMAX_INTEGRATION.md`
+
+## 预计算文本特征 (可选)
+
+节省2-4GB显存，训练速度提升20-30%:
+
+```bash
+# 提取CLIP特征
+python tools/extract_text_features.py \
+    --text-path data/text/tct_ngc_v2_base_classes.json \
+    --output embeddings/tct_ngc_v2_base.pth \
+    --encoder clip
+```
 
 ## 重要目录
 
