@@ -19,7 +19,7 @@ custom_imports = dict(
 # ========== 模型参数 ==========
 num_classes = 20
 num_training_classes = 20
-max_epochs = 100
+max_epochs = 80
 close_mosaic_epochs = 0
 save_epoch_intervals = 1
 text_channels = 512

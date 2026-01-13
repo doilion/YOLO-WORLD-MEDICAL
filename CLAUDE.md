@@ -69,6 +69,9 @@ flake8 yolo_world/ --max-line-length=79
 - `yolo_world_l_tct_ngc_v2_base.py` - TCT_NGC_V2 22类训练 (V2, 域划分)
 - `yolo_world_l_tct_ngc_v2_base_train_text.py` - V2 + 训练文本编码器
 - `yolo_world_l_tct_ngc_v3_base.py` - TCT_NGC 20类训练 (V3, 可检测性划分)
+- `yolo_world_l_tct_ngc_v3_biomedclip.py` - V3 + BiomedCLIP (冻结)
+- `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical.py` - V3 + BiomedCLIP 层次化 (冻结)
+- `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text.py` - V3 + BiomedCLIP 层次化 (训练)
 - `yolo_world_l_with_base.py` - 17类基础训练
 - `yolo_world_l_with_base_train_text.py` - 17类 + 训练文本编码器
 
@@ -76,11 +79,14 @@ flake8 yolo_world/ --max-line-length=79
 - `yolo_world_l_tct_ngc_base_eval.py` / `novel_eval.py` - V1评估
 - `yolo_world_l_tct_ngc_v2_base_eval.py` / `novel_eval.py` - V2评估
 - `yolo_world_l_tct_ngc_v3_base_eval.py` / `novel_eval.py` - V3评估
+- `yolo_world_l_tct_ngc_v3_biomedclip_base_eval.py` / `novel_eval.py` - V3 BiomedCLIP评估
+- `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text_base_eval.py` / `novel_eval.py` - V3 BiomedCLIP层次化评估
 
 **文本定义** (`data/text/`):
 - `tct_ngc_base_classes.json` / `novel_classes.json` - V1类别
 - `tct_ngc_v2_base_classes.json` / `novel_classes.json` - V2类别
-- `tct_ngc_v3_base_classes.json` / `novel_classes.json` - V3类别
+- `tct_ngc_v3_base_classes.json` / `novel_classes.json` - V3类别 (简单类名)
+- `tct_ngc_v3_hierarchical_base_classes.json` / `novel_classes.json` - V3层次化描述 (4属性)
 
 ## 架构
 
@@ -88,34 +94,67 @@ flake8 yolo_world/ --max-line-length=79
 YOLOWorldDetector
 ├── backbone: MultiModalYOLOBackbone
 │   ├── image_model: YOLOv8 CSPDarknet (P3/P4/P5 多尺度特征)
-│   └── text_model: HuggingCLIPLanguageBackbone (frozen)
+│   └── text_model: 可选编码器
+│       ├── HuggingCLIPLanguageBackbone (通用CLIP)
+│       ├── BiomedCLIPLanguageBackbone (医学BiomedCLIP)
+│       └── HierarchicalBiomedCLIPLanguageBackbone (层次化4属性)
 ├── neck: YOLOWorldDualPAFPN (视觉-文本融合)
 └── bbox_head: YOLOWorldHead (文本引导分类)
 ```
 
 **核心数据流**:
 1. 图像 → CSPDarknet → P3[256,H/8], P4[512,H/16], P5[512,H/32]
-2. 文本 → CLIP → txt_feats[B, num_classes, 512]
+2. 文本 → CLIP/BiomedCLIP → txt_feats[B, num_classes, 512]
 3. (P3,P4,P5) + txt_feats → DualPAFPN (Cross-Attention融合)
 4. 融合特征 → YOLOWorldHead → 检测结果
 
 **关键文件**:
 - `yolo_world/models/detectors/yolo_world.py` - 主检测器 (`extract_feat`处理多模态)
 - `yolo_world/models/backbones/mm_backbone.py` - 多模态backbone和文本编码器
+  - `HuggingCLIPLanguageBackbone` - 通用CLIP文本编码器
+  - `BiomedCLIPLanguageBackbone` - BiomedCLIP文本编码器
+  - `HierarchicalBiomedCLIPLanguageBackbone` - 层次化4属性融合
 - `yolo_world/models/necks/yolo_world_pafpn.py` - PAFPN特征融合
 - `yolo_world/evaluation/custom_coco_metric.py` - 自定义评估器 (ExcludeClassCocoMetric)
+- `yolo_world/datasets/transformers.py` - 数据转换 (HierarchicalLoadText, HierarchicalRandomLoadText)
+
+## 文本编码器选项
+
+### 1. CLIP (默认)
+```python
+text_model=dict(
+    type='HuggingCLIPLanguageBackbone',
+    model_name='openai/clip-vit-base-patch32',
+    frozen_modules=['all'],  # 冻结
+)
+```
+
+### 2. BiomedCLIP (医学领域)
+```python
+text_model=dict(
+    type='BiomedCLIPLanguageBackbone',
+    model_name='hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224',
+    frozen_modules=['all'],  # 冻结
+)
+```
+
+### 3. BiomedCLIP 层次化 (4属性融合)
+```python
+text_model=dict(
+    type='HierarchicalBiomedCLIPLanguageBackbone',
+    model_name='hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224',
+    frozen_modules=[],       # 可选: [] 训练, ['all'] 冻结
+    num_attr_types=4,        # morphology, nuclear, cytoplasm, key_features
+    embed_dim=512,
+    num_heads=8,
+    dropout=0.1,
+    residual_alpha=0.3,
+)
+```
 
 ## 当前训练配置特点
 
 ```python
-# 文本编码器: 完全冻结，不训练
-text_model=dict(
-    type='HuggingCLIPLanguageBackbone',
-    model_name='openai/clip-vit-base-patch32',
-    frozen_modules=['all'],
-)
-
-# 文本输入: 仅类别名称 (无多描述)
 # 训练参数
 base_lr = 5e-5
 train_batch_size_per_gpu = 8
@@ -137,6 +176,20 @@ accumulative_counts = 2  # 有效batch = 8×8×2 = 128
 - `--amp`: 混合精度训练
 - `frozen_modules=['all']`: 冻结文本编码器
 - `accumulative_counts`: 梯度累积
+
+## V3 BiomedCLIP 实验结果
+
+| 实验 | 文本输入 | BiomedCLIP | 最佳Epoch | Base mAP | Novel mAP |
+|------|----------|------------|-----------|----------|-----------|
+| BiomedCLIP (冻结) | 类名 | 冻结 | 65/100 | **33.0%** | 2.2% |
+| BiomedCLIP 层次化 + 训练 | 4属性描述 | 训练(0.1x) | 16/80 | 28.2% | **5.6%** |
+
+**关键发现**:
+- 冻结 BiomedCLIP 在 Base 类别上表现更好 (33.0% vs 28.2%)
+- 训练 BiomedCLIP 在 Novel 零样本泛化上更好 (5.6% vs 2.2%)
+- 小数据集上训练大模型容易过拟合，导致早期达峰 (epoch 16)
+
+详见 `docs/V3_BIOMEDCLIP_EXPERIMENTS.md`
 
 ## 实验性特性 (configs_old/)
 
@@ -161,12 +214,13 @@ python tools/extract_text_features.py \
 ## 重要目录
 
 ```
-configs/ours/        # 主要训练配置 (V2推荐)
+configs/ours/        # 主要训练配置 (V3 BiomedCLIP推荐)
 configs/eval/        # 评估配置 (base/novel分开评估)
 configs_old/         # 历史/实验配置 (SAVPE, Conch等)
 data/text/           # 类别文本定义 JSON
 work_dirs/           # 训练输出 (checkpoints, logs)
 pretrained_models/   # 预训练权重
+docs/                # 文档 (实验记录、设计文档等)
 ```
 
 ## 新增配置注意事项
