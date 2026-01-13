@@ -9,11 +9,24 @@
 | 项目 | 值 |
 |------|-----|
 | 数据集 | TCT_NGC V3 (可检测性驱动划分) |
+| 数据路径 | `/root/datasets/TCT_NGC/` |
 | Base 类别 | 20 类 (包含 5 个 negative) |
 | Novel 类别 | 11 类 (全部为病变类) |
 | 训练集 | `annotations/train_base_v2.json` |
 | Base 测试集 | `annotations/test_base_v2.json` |
 | Novel 测试集 | `annotations/test_novel_v2.json` |
+
+### 数据统计
+
+| 数据集 | 图像数 | 标注数 | 平均标注/图 |
+|--------|--------|--------|-------------|
+| 训练集 (Base) | 69,590 | 338,721 | 4.87 |
+| 测试集 (Base) | 12,850 | 68,506 | 5.33 |
+| 测试集 (Novel) | 2,201 | 5,641 | 2.56 |
+
+### V3 划分策略
+
+V3 采用**可检测性驱动划分**策略：将 V1 中检测 AP 较低的难检测类别移至 Novel 集，测试模型对困难类别的零样本泛化能力。
 
 ### 类别划分
 
@@ -96,16 +109,44 @@ text_model=dict(
 
 | 评估集 | mAP | mAP_50 | mAP_75 |
 |--------|-----|--------|--------|
-| **Base** (排除 negative) | **33.0%** | - | - |
-| **Novel** (零样本) | **2.2%** | - | - |
+| **Base** (排除 negative) | **33.0%** | 48.9% | 37.8% |
+| **Novel** (零样本) | **2.2%** | 3.1% | 2.5% |
 
-### Base 各类别表现
+### Base 各类别详细表现 (15类，排除5个negative)
 
-| 类别 | mAP | 类别 | mAP |
-|------|-----|------|-----|
-| Serous effusion-Breast cancer | 63.1% | Urine-AUC | 1.1% |
-| dysbacteriosis_herpes_act | 57.0% | respiratory tract-adenocarcinoma | 2.0% |
-| Thyroid gland-Papillary cancer | 53.8% | Serous effusion-Diseased cells | 5.2% |
+| 类别 | mAP | 域 |
+|------|-----|-----|
+| Serous effusion-Breast cancer | 63.1% | 浆膜腔 |
+| dysbacteriosis_herpes_act | 57.0% | 宫颈 |
+| Thyroid gland-Papillary cancer | 53.8% | 甲状腺 |
+| agc_adenocarcinoma_em | 43.7% | 宫颈 |
+| ascus | 33.8% | 宫颈 |
+| lsil | 31.5% | 宫颈 |
+| Thyroid gland-Suspicious for Malignancy | 27.6% | 甲状腺 |
+| vaginalis | 22.2% | 宫颈 |
+| ec | 19.1% | 宫颈 |
+| asch | 17.4% | 宫颈 |
+| Urine-SHGUC | 6.3% | 尿液 |
+| Serous effusion-Diseased cells | 5.2% | 浆膜腔 |
+| respiratory tract-Diseased cells | 6.7% | 呼吸道 |
+| respiratory tract-adenocarcinoma | 2.0% | 呼吸道 |
+| Urine-AUC | 1.1% | 尿液 |
+
+### Novel 各类别详细表现 (11类，零样本)
+
+| 类别 | mAP | 域 |
+|------|-----|-----|
+| hsil_scc_omn | 4.5% | 宫颈 |
+| monilia | 0.0% | 宫颈 |
+| Serous effusion-Ovarian cancer | 0.0% | 浆膜腔 |
+| Serous effusion-adenocarcinoma | 1.5% | 浆膜腔 |
+| Thyroid gland-Suspicious papillary cancer | 5.9% | 甲状腺 |
+| Thyroid gland-AUC | 0.0% | 甲状腺 |
+| Thyroid gland-Malignant tumour | 0.0% | 甲状腺 |
+| Thyroid gland-NS | 2.4% | 甲状腺 |
+| Urine-HGUC | 8.0% | 尿液 |
+| respiratory tract-Squamous cell cinoma | 0.7% | 呼吸道 |
+| respiratory tract-Small cell carcinoma | 0.1% | 呼吸道 |
 
 ---
 
@@ -210,23 +251,41 @@ paramwise_cfg=dict(
 | **Base** (排除 negative) | **28.2%** | 41.1% | 32.5% |
 | **Novel** (零样本) | **5.6%** | 7.7% | 6.5% |
 
-### Base 各类别表现 (Epoch 16)
+### Base 各类别详细表现 (15类，排除5个negative)
 
-| 类别 | mAP | 类别 | mAP |
-|------|-----|------|-----|
-| Serous effusion-Breast cancer | 70.5% | respiratory tract-adenocarcinoma | 0.6% |
-| dysbacteriosis_herpes_act | 52.6% | Urine-AUC | 4.9% |
-| Thyroid gland-Papillary cancer | 53.7% | Serous effusion-Diseased cells | 5.7% |
-| Thyroid gland-Suspicious for Malignancy | 53.1% | ec | 12.9% |
+| 类别 | mAP | 域 |
+|------|-----|-----|
+| Serous effusion-Breast cancer | 70.5% | 浆膜腔 |
+| Thyroid gland-Papillary cancer | 53.7% | 甲状腺 |
+| Thyroid gland-Suspicious for Malignancy | 53.1% | 甲状腺 |
+| dysbacteriosis_herpes_act | 52.6% | 宫颈 |
+| agc_adenocarcinoma_em | 40.1% | 宫颈 |
+| ascus | 27.5% | 宫颈 |
+| lsil | 23.8% | 宫颈 |
+| Urine-SHGUC | 22.8% | 尿液 |
+| respiratory tract-Diseased cells | 22.6% | 呼吸道 |
+| vaginalis | 18.0% | 宫颈 |
+| asch | 14.7% | 宫颈 |
+| ec | 12.9% | 宫颈 |
+| Serous effusion-Diseased cells | 5.7% | 浆膜腔 |
+| Urine-AUC | 4.9% | 尿液 |
+| respiratory tract-adenocarcinoma | 0.6% | 呼吸道 |
 
-### Novel 各类别表现 (零样本)
+### Novel 各类别详细表现 (11类，零样本)
 
-| 类别 | mAP | 类别 | mAP |
-|------|-----|------|-----|
-| **Urine-HGUC** | **41.0%** | Thyroid gland-AUC | 0.0% |
-| hsil_scc_omn | 9.5% | Thyroid gland-Malignant tumour | 0.0% |
-| Thyroid gland-Suspicious papillary cancer | 5.9% | monilia | 0.0% |
-| Thyroid gland-NS | 2.4% | Serous effusion-Ovarian cancer | 0.0% |
+| 类别 | mAP | 域 | 备注 |
+|------|-----|-----|------|
+| **Urine-HGUC** | **41.0%** | 尿液 | 与Base中Urine-SHGUC/AUC相似 |
+| hsil_scc_omn | 9.5% | 宫颈 | |
+| Thyroid gland-Suspicious papillary cancer | 5.9% | 甲状腺 | |
+| Thyroid gland-NS | 2.4% | 甲状腺 | |
+| Serous effusion-adenocarcinoma | 1.5% | 浆膜腔 | |
+| respiratory tract-Squamous cell cinoma | 0.7% | 呼吸道 | |
+| respiratory tract-Small cell carcinoma | 0.1% | 呼吸道 | |
+| monilia | 0.0% | 宫颈 | |
+| Serous effusion-Ovarian cancer | 0.0% | 浆膜腔 | |
+| Thyroid gland-AUC | 0.0% | 甲状腺 | |
+| Thyroid gland-Malignant tumour | 0.0% | 甲状腺 | |
 
 ### 训练曲线观察
 
@@ -273,9 +332,27 @@ paramwise_cfg=dict(
 
 ---
 
+## 训练命令
+
+### 实验1: BiomedCLIP (冻结)
+```bash
+./tools/dist_train.sh \
+    configs/ours/yolo_world_l_tct_ngc_v3_biomedclip.py \
+    8 --amp
+```
+
+### 实验2: BiomedCLIP 层次化 + 训练
+```bash
+./tools/dist_train.sh \
+    configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text.py \
+    8 --amp
+```
+
+---
+
 ## 评估命令
 
-### Base 评估 (排除 negative 类别)
+### 实验1 Base 评估
 ```bash
 ./tools/dist_test.sh \
     configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_base_eval.py \
@@ -283,11 +360,27 @@ paramwise_cfg=dict(
     8
 ```
 
-### Novel 评估 (零样本)
+### 实验1 Novel 评估
 ```bash
 ./tools/dist_test.sh \
     configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_novel_eval.py \
     work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_classname/best_coco_bbox_mAP_epoch_65.pth \
+    8
+```
+
+### 实验2 Base 评估
+```bash
+./tools/dist_test.sh \
+    configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text_base_eval.py \
+    work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text/best_coco_bbox_mAP_epoch_16.pth \
+    8
+```
+
+### 实验2 Novel 评估
+```bash
+./tools/dist_test.sh \
+    configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text_novel_eval.py \
+    work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text/best_coco_bbox_mAP_epoch_16.pth \
     8
 ```
 
@@ -322,4 +415,5 @@ work_dirs/
 
 ---
 
-*文档更新时间: 2026-01-12*
+*文档创建时间: 2026-01-12*
+*最后更新时间: 2026-01-13*
