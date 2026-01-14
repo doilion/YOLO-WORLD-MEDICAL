@@ -220,19 +220,51 @@ bbox_head=dict(
 )
 ```
 
-## 待做实验
+## 实验状态
 
-### 1. 调整排序损失权重
+### 正在进行
+
+| 服务器 | 实验 | 配置文件 | 状态 |
+|--------|------|----------|------|
+| 2080_05 | BiomedCLIP 层次化 + 排序损失 | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_ranking.py` | 🔄 训练中 |
+| 2080_02 | CLIP 层次化 + 排序损失 | `yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking.py` | 🔄 训练中 |
+
+### 待跑实验 (按优先级)
+
+| 优先级 | 实验 | 配置文件 | 状态 | 说明 |
+|--------|------|----------|------|------|
+| **1** | CLIP 层次化 (冻结) 无排序 | 需创建 | ❌ 未跑 | 作为 CLIP+排序 的 baseline |
+| 2 | 调整排序损失权重 (0.05/0.2) | 需修改 | ❌ 未跑 | 等当前实验结果 |
+| **3** | 冻结 BiomedCLIP + 排序损失 (无层次化) | 需创建 | ❌ 未跑 | 测试排序损失是否需要层次化 |
+| 4 | 序数排序损失 (MedicalOrdinalRankingLoss) | 需创建 | ❌ 未跑 | 更简单的排序约束 |
+
+### 已完成实验
+
+| 实验 | Base mAP | Novel mAP | 服务器 |
+|------|----------|-----------|--------|
+| CLIP (冻结) + 类名 | **34.2%** | 3.7% | 2080_02 |
+| BiomedCLIP (冻结) + 类名 | 33.0% | 2.2% | 2080_05 |
+| BiomedCLIP 层次化 (冻结) | 28.3% | **7.2%** | 2080_02 |
+| BiomedCLIP 层次化 (训练 0.1x) | 28.2% | 5.6% | 2080_05 |
+
+## 待做实验详情
+
+### 1. CLIP 层次化 (冻结) 无排序 [优先级高]
+- **目的**: 作为 CLIP+排序损失 的 baseline
+- **配置**: 需创建 `yolo_world_l_tct_ngc_v3_clip_hierarchical.py`
+- **需要**: 新增 `HierarchicalCLIPLanguageBackbone` 到 `mm_backbone.py`
+
+### 2. 调整排序损失权重
 当前 `loss_weight=0.1`，可尝试：
 - `loss_weight=0.05` - 更保守，减少对检测损失的干扰
 - `loss_weight=0.2` - 更强约束，强化特征空间结构
 
-### 2. 冻结 BiomedCLIP + 排序损失 (无层次化)
-- 测试排序损失对简单类名输入的效果
-- 对比是否需要层次化描述配合排序损失
-- 配置: 基于 `yolo_world_l_tct_ngc_v3_biomedclip.py` 添加 ranking_loss
+### 3. 冻结 BiomedCLIP + 排序损失 (无层次化) [优先级高]
+- **目的**: 测试排序损失对简单类名输入的效果
+- **配置**: 基于 `yolo_world_l_tct_ngc_v3_biomedclip.py` 添加 ranking_loss
+- **对比**: 确认是否需要层次化描述配合排序损失
 
-### 3. 序数排序损失 (MedicalOrdinalRankingLoss)
+### 4. 序数排序损失 (MedicalOrdinalRankingLoss)
 - 已实现但未测试 (`ranking_loss.py`)
 - 更简单的排序约束: 直接强制同域类别按严重程度排序
 - 可能更稳定，适合类别数较少的场景
