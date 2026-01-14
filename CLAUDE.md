@@ -228,12 +228,13 @@ bbox_head=dict(
 |--------|------|----------|------|
 | 2080_05 | BiomedCLIP 层次化 + 排序损失 | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_ranking.py` | 🔄 训练中 |
 | 2080_02 | CLIP 层次化 + 排序损失 | `yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking.py` | 🔄 训练中 |
+| 2080_03 | CLIP 层次化 (冻结) 无排序 | `yolo_world_l_tct_ngc_v3_clip_hierarchical.py` | 🔄 训练中 |
 
 ### 待跑实验 (按优先级)
 
 | 优先级 | 实验 | 配置文件 | 状态 | 说明 |
 |--------|------|----------|------|------|
-| **1** | CLIP 层次化 (冻结) 无排序 | 需创建 | ❌ 未跑 | 作为 CLIP+排序 的 baseline |
+| ~~1~~ | ~~CLIP 层次化 (冻结) 无排序~~ | - | ✅ 2080_03 在跑 | 作为 CLIP+排序 的 baseline |
 | 2 | 调整排序损失权重 (0.05/0.2) | 需修改 | ❌ 未跑 | 等当前实验结果 |
 | **3** | 冻结 BiomedCLIP + 排序损失 (无层次化) | 需创建 | ❌ 未跑 | 测试排序损失是否需要层次化 |
 | 4 | 序数排序损失 (MedicalOrdinalRankingLoss) | 需创建 | ❌ 未跑 | 更简单的排序约束 |
