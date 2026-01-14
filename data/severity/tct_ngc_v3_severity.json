@@ -1,0 +1,43 @@
+{
+  "cervical": {
+    "normal": 0,
+    "ascus": 1,
+    "lsil": 2,
+    "asch": 3,
+    "hsil_scc_omn": 4,
+    "agc_adenocarcinoma_em": 4,
+    "vaginalis": -1,
+    "dysbacteriosis_herpes_act": -1,
+    "ec": -1,
+    "monilia": -1
+  },
+  "urine": {
+    "Urine-Negative": 0,
+    "Urine-AUC": 1,
+    "Urine-SHGUC": 2,
+    "Urine-HGUC": 3
+  },
+  "serous_effusion": {
+    "Serous effusion-Negative samples": 0,
+    "Serous effusion-Diseased cells": 1,
+    "Serous effusion-Breast cancer": 2,
+    "Serous effusion-Ovarian cancer": 2,
+    "Serous effusion-adenocarcinoma": 2
+  },
+  "thyroid": {
+    "Thyroid gland-Negative samples": 0,
+    "Thyroid gland-Suspicious for Malignancy": 1,
+    "Thyroid gland-Papillary cancer": 2,
+    "Thyroid gland-Suspicious papillary cancer": 2,
+    "Thyroid gland-Malignant tumour": 3,
+    "Thyroid gland-AUC": -1,
+    "Thyroid gland-NS": -1
+  },
+  "respiratory": {
+    "respiratory tract-Negative samples": 0,
+    "respiratory tract-Diseased cells": 1,
+    "respiratory tract-adenocarcinoma": 2,
+    "respiratory tract-Squamous cell cinoma": 2,
+    "respiratory tract-Small cell carcinoma": 2
+  }
+}

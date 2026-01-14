@@ -6,13 +6,18 @@ from .medical_losses import (
 from .long_tail_losses import (
     ClassBalancedFocalLoss, EqualizationLoss, MedicalLongTailLoss
 )
+from .ranking_loss import (
+    MedicalRankingLoss, MedicalOrdinalRankingLoss
+)
 
 __all__ = [
     'CoVMSELoss',
-    'MedicalFocalLoss', 
-    'MedicalHierarchicalLoss', 
+    'MedicalFocalLoss',
+    'MedicalHierarchicalLoss',
     'MedicalBalancedSampler',
     'ClassBalancedFocalLoss',
     'EqualizationLoss',
-    'MedicalLongTailLoss'
+    'MedicalLongTailLoss',
+    'MedicalRankingLoss',
+    'MedicalOrdinalRankingLoss',
 ]
