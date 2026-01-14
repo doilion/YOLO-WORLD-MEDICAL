@@ -191,6 +191,60 @@ accumulative_counts = 2  # 有效batch = 8×8×2 = 128
 
 详见 `docs/V3_BIOMEDCLIP_EXPERIMENTS.md`
 
+## 排序损失 (Ranking Loss)
+
+通过医学严重程度等级约束文本嵌入空间结构，提升零样本泛化能力。
+
+**核心文件**:
+- `yolo_world/models/losses/ranking_loss.py` - 排序损失实现
+- `yolo_world/models/dense_heads/yolo_world_ranking_head.py` - 带排序损失的检测头
+- `data/severity/tct_ngc_v3_severity.json` - 严重程度定义
+
+**严重程度分级示例** (基于 TBS 分级):
+```
+宫颈: normal(0) → ascus(1) → lsil(2) → asch(3) → hsil/agc(4)
+尿液: Negative(0) → AUC(1) → SHGUC(2) → HGUC(3)
+```
+
+**配置示例**:
+```python
+bbox_head=dict(
+    type='YOLOWorldRankingHead',
+    ranking_loss=dict(
+        type='MedicalRankingLoss',
+        severity_path='data/severity/tct_ngc_v3_severity.json',
+        base_margin=0.1,
+        margin_scale=0.05,
+        loss_weight=0.1,  # 可调整: 0.05(保守), 0.2(强约束)
+    ),
+)
+```
+
+## 待做实验
+
+### 1. 调整排序损失权重
+当前 `loss_weight=0.1`，可尝试：
+- `loss_weight=0.05` - 更保守，减少对检测损失的干扰
+- `loss_weight=0.2` - 更强约束，强化特征空间结构
+
+### 2. 冻结 BiomedCLIP + 排序损失 (无层次化)
+- 测试排序损失对简单类名输入的效果
+- 对比是否需要层次化描述配合排序损失
+- 配置: 基于 `yolo_world_l_tct_ngc_v3_biomedclip.py` 添加 ranking_loss
+
+### 3. 序数排序损失 (MedicalOrdinalRankingLoss)
+- 已实现但未测试 (`ranking_loss.py`)
+- 更简单的排序约束: 直接强制同域类别按严重程度排序
+- 可能更稳定，适合类别数较少的场景
+```python
+ranking_loss=dict(
+    type='MedicalOrdinalRankingLoss',
+    severity_path='data/severity/tct_ngc_v3_severity.json',
+    margin=0.1,
+    loss_weight=0.1,
+)
+```
+
 ## 实验性特性 (configs_old/)
 
 - **SAVPE编码器**: 视觉条件提取 (双输出: visual_condition + visual_guidance)
