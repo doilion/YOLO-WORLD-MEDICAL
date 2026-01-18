@@ -1,9 +1,0 @@
-{
-    "images": [],
-    "annotations": [],
-    "categories": [
-        {"id": 1, "name": "person", "supercategory": "person"},
-        {"id": 2, "name": "bicycle", "supercategory": "vehicle"},
-        {"id": 3, "name": "car", "supercategory": "vehicle"}
-    ]
-}

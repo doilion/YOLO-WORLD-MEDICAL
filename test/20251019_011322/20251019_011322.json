@@ -1,1 +1,0 @@
-{"coco/Urine-AUC_precision": 0.101, "coco/Urine-HGUC_precision": 0.225, "coco/Urine-NILM_precision": 0.0, "coco/Urine-SHGUC_precision": 0.0, "coco/bbox_mAP": 0.081, "coco/bbox_mAP_50": 0.125, "coco/bbox_mAP_75": 0.094, "coco/bbox_mAP_s": -1.0, "coco/bbox_mAP_m": 0.0, "coco/bbox_mAP_l": 0.082, "data_time": 0.26383818984031676, "time": 0.3893701255321503}}

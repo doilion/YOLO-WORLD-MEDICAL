@@ -12,6 +12,7 @@
 | 2 | V3 BiomedCLIP | BiomedCLIP (冻结) | 单类名 | 65 | 33.0% | 2.2% | 2080_05 |
 | 3 | V3 BiomedCLIP 层次化 (冻结) | BiomedCLIP (冻结) + 融合层 | 4属性 | 48 | 28.3% | **7.2%** | 2080_02 |
 | 4 | V3 BiomedCLIP 层次化 (训练) | BiomedCLIP (训练0.1x) + 融合层 | 4属性 | 16 | 28.2% | 5.6% | 2080_05 |
+| 5 | V3 CLIP 层次化 + 排序损失 | OpenAI CLIP (冻结) + 融合层 | 4属性 | 29 | 26.4% | 2.0% | 2080_02 |
 
 **运行环境**:
 - **2080_02**: 8× RTX 2080 Ti 11GB (当前服务器)
@@ -546,6 +547,7 @@ paramwise_cfg=dict(
 | V3 BiomedCLIP | `yolo_world_l_tct_ngc_v3_biomedclip.py` | 2080_05 |
 | V3 BiomedCLIP 层次化 (冻结) | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical.py` | 2080_02 |
 | V3 BiomedCLIP 层次化 (训练) | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text.py` | 2080_05 |
+| V3 CLIP 层次化 + 排序损失 | `yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking.py` | 2080_02 |
 
 ### 评估配置 (`configs/eval/`)
 
@@ -555,6 +557,7 @@ paramwise_cfg=dict(
 | V3 BiomedCLIP | `yolo_world_l_tct_ngc_v3_biomedclip_base_eval.py` | `yolo_world_l_tct_ngc_v3_biomedclip_novel_eval.py` |
 | V3 BiomedCLIP 层次化 (冻结) | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_base_eval.py` | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_novel_eval.py` |
 | V3 BiomedCLIP 层次化 (训练) | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text_base_eval.py` | `yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text_novel_eval.py` |
+| V3 CLIP 层次化 + 排序损失 | `yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking_base_eval.py` | `yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking_novel_eval.py` |
 
 ### Checkpoint
 
@@ -564,6 +567,7 @@ paramwise_cfg=dict(
 | V3 BiomedCLIP | `work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_classname/best_coco_bbox_mAP_epoch_65.pth` | 2080_05 |
 | V3 BiomedCLIP 层次化 (冻结) | `work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical/best_coco_bbox_mAP_epoch_48.pth` | 2080_02 |
 | V3 BiomedCLIP 层次化 (训练) | `work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text/best_coco_bbox_mAP_epoch_16.pth` | 2080_05 |
+| V3 CLIP 层次化 + 排序损失 | `work_dirs/yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking/best_coco_bbox_mAP_epoch_29.pth` | 2080_02 |
 
 ---
 
@@ -582,6 +586,9 @@ paramwise_cfg=dict(
 
 # V3 BiomedCLIP 层次化 (训练)
 ./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_train_text.py 8 --amp
+
+# V3 CLIP 层次化 + 排序损失
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking.py 8 --amp
 ```
 
 ### 评估
@@ -598,4 +605,4 @@ paramwise_cfg=dict(
 ---
 
 *文档创建时间: 2026-01-13*
-*最后更新时间: 2026-01-13*
+*最后更新时间: 2026-01-17*
