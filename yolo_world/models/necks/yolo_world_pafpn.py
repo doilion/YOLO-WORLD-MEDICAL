@@ -499,3 +499,149 @@ class YOLOWorldDualPAFPN(YOLOWorldPAFPN):
             results.append(self.out_layers[idx](outs[idx]))
 
         return tuple(results)
+
+
+@MODELS.register_module()
+class YOLOWorldICMFPAFPN(YOLOWorldPAFPN):
+    """
+    YOLO-World ICMF 增强 PAFPN 网络
+
+    使用迭代跨模态融合 (ICMF) 替代 ImagePoolingAttentionModule，
+    通过多次迭代的双向注意力加深图像-文本特征交互。
+
+    核心改进:
+    1. 使用 IterativeCrossModalFusion 进行多次迭代融合
+    2. 参数共享设计，控制模型增量
+    3. 可选的医学严重程度先验约束
+
+    Args:
+        in_channels (List[int]): 输入特征图通道数列表
+        out_channels (Union[List[int], int]): 输出特征图通道数列表
+        guide_channels (int): 文本特征通道数
+        embed_channels (List[int]): 注意力嵌入维度列表
+        num_heads (List[int]): 多头注意力头数列表
+        icmf_cfg (ConfigType): ICMF 模块配置
+            - type: 'IterativeCrossModalFusion' 或 'ICMFWithSeverity'
+            - num_iters: 迭代次数 (默认 3)
+            - sample_size: 图像特征采样大小 (默认 7)
+            - embed_dim: 融合嵌入维度 (默认 256)
+        其他参数同 YOLOWorldPAFPN
+    """
+
+    def __init__(self,
+                 in_channels: List[int],
+                 out_channels: Union[List[int], int],
+                 guide_channels: int,
+                 embed_channels: List[int],
+                 num_heads: List[int],
+                 deepen_factor: float = 1.0,
+                 widen_factor: float = 1.0,
+                 num_csp_blocks: int = 3,
+                 freeze_all: bool = False,
+                 icmf_cfg: ConfigType = dict(
+                     type='IterativeCrossModalFusion',
+                     num_iters=3,
+                     sample_size=7,
+                     embed_dim=256,
+                     num_heads=8,
+                     dropout=0.0,
+                     use_layer_scale=True,
+                     init_scale=0.1),
+                 block_cfg: ConfigType = dict(type='CSPLayerWithTwoConv'),
+                 norm_cfg: ConfigType = dict(type='BN', momentum=0.03, eps=0.001),
+                 act_cfg: ConfigType = dict(type='SiLU', inplace=True),
+                 init_cfg: OptMultiConfig = None) -> None:
+
+        super().__init__(in_channels=in_channels,
+                         out_channels=out_channels,
+                         guide_channels=guide_channels,
+                         embed_channels=embed_channels,
+                         num_heads=num_heads,
+                         deepen_factor=deepen_factor,
+                         widen_factor=widen_factor,
+                         num_csp_blocks=num_csp_blocks,
+                         freeze_all=freeze_all,
+                         block_cfg=block_cfg,
+                         norm_cfg=norm_cfg,
+                         act_cfg=act_cfg,
+                         init_cfg=init_cfg)
+
+        # =================== 构建 ICMF 模块 ===================
+        # 更新 ICMF 配置，设置与当前网络匹配的参数
+        icmf_cfg = copy.deepcopy(icmf_cfg)
+        icmf_cfg.update(
+            dict(
+                # 图像特征通道数 (取最大值，因为 ICMF 会统一处理多尺度)
+                img_channels=int(max(out_channels) * widen_factor),
+                # 文本特征通道数
+                txt_channels=guide_channels,
+            ))
+
+        print("ICMF Config:", icmf_cfg)
+
+        # 构建 ICMF 模块
+        self.icmf = MODELS.build(icmf_cfg)
+
+    def forward(self, img_feats: List[Tensor], txt_feats: Tensor) -> tuple:
+        """
+        YOLO-World ICMF PAFPN 前向传播
+
+        使用迭代跨模态融合增强文本特征，实现更深度的图像-文本交互。
+
+        Args:
+            img_feats (List[Tensor]): 多尺度图像特征列表
+            txt_feats (Tensor): 文本特征 [B, num_classes, guide_channels]
+
+        Returns:
+            tuple: 3个尺度的融合后特征图
+        """
+        assert len(img_feats) == len(self.in_channels)
+
+        # =================== 1. Reduce Layers ===================
+        reduce_outs = []
+        for idx in range(len(self.in_channels)):
+            reduce_outs.append(self.reduce_layers[idx](img_feats[idx]))
+
+        # =================== 2. Top-Down Path ===================
+        inner_outs = [reduce_outs[-1]]
+
+        for idx in range(len(self.in_channels) - 1, 0, -1):
+            feat_high = inner_outs[0]
+            feat_low = reduce_outs[idx - 1]
+
+            upsample_feat = self.upsample_layers[len(self.in_channels) - 1 - idx](feat_high)
+
+            if self.upsample_feats_cat_first:
+                top_down_layer_inputs = torch.cat([upsample_feat, feat_low], 1)
+            else:
+                top_down_layer_inputs = torch.cat([feat_low, upsample_feat], 1)
+
+            inner_out = self.top_down_layers[len(self.in_channels) - 1 - idx](
+                top_down_layer_inputs, txt_feats)
+            inner_outs.insert(0, inner_out)
+
+        # =================== 3. ICMF 迭代融合 ===================
+        # 关键改进：使用 ICMF 进行多次迭代的双向融合
+        # 输入: 多尺度图像特征 + 原始文本特征
+        # 输出: 增强后的文本特征 (经过多次迭代调整)
+        txt_feats = self.icmf(inner_outs, txt_feats)
+
+        # =================== 4. Bottom-Up Path ===================
+        outs = [inner_outs[0]]
+
+        for idx in range(len(self.in_channels) - 1):
+            feat_low = outs[-1]
+            feat_high = inner_outs[idx + 1]
+
+            downsample_feat = self.downsample_layers[idx](feat_low)
+
+            out = self.bottom_up_layers[idx](
+                torch.cat([downsample_feat, feat_high], 1), txt_feats)
+            outs.append(out)
+
+        # =================== 5. Output Layers ===================
+        results = []
+        for idx in range(len(self.in_channels)):
+            results.append(self.out_layers[idx](outs[idx]))
+
+        return tuple(results)

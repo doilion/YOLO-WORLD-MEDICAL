@@ -23,6 +23,11 @@ from .sparsemax_aggregator import (
     SoftmaxTextAggregation
 )
 
+from .iterative_fusion import (
+    IterativeCrossModalFusion,
+    ICMFWithSeverity
+)
+
 __all__ = ['CSPLayerWithTwoConv',
            'MaxSigmoidAttnBlock',
            'MaxSigmoidCSPLayerWithTwoConv',
