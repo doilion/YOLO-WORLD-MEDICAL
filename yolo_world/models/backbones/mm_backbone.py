@@ -3310,25 +3310,36 @@ class HierarchicalBiomedCLIPLanguageBackbone(BaseModule):
             txt_feats: [B, num_classes, 512]
         """
         # ========== Step 1: Parse input structure ==========
+        if not isinstance(text, list) or len(text) == 0:
+            raise ValueError('text must be a non-empty batch list.')
+
         batch_size = len(text)
         num_classes = len(text[0])
+        if num_classes == 0:
+            raise ValueError('text must contain at least one class per batch.')
+
+        for batch_texts in text:
+            if not isinstance(batch_texts, list) or len(batch_texts) != num_classes:
+                raise ValueError('All batch entries must have the same number of classes.')
 
         # Flatten all descriptions for efficient encoding
         all_descriptions = []
         for batch_texts in text:
             for class_attrs in batch_texts:
                 # Each class should have exactly num_attr_types descriptions
-                if isinstance(class_attrs, list) and len(class_attrs) == self.num_attr_types:
-                    all_descriptions.extend(class_attrs)
-                elif isinstance(class_attrs, list) and len(class_attrs) > 0:
-                    # Fallback: pad or truncate to num_attr_types
-                    attrs = class_attrs[:self.num_attr_types]
-                    while len(attrs) < self.num_attr_types:
-                        attrs.append(attrs[-1])  # Repeat last
-                    all_descriptions.extend(attrs)
+                if isinstance(class_attrs, list):
+                    if len(class_attrs) == 0:
+                        attrs = [''] * self.num_attr_types
+                    elif len(class_attrs) == self.num_attr_types:
+                        attrs = class_attrs
+                    else:
+                        attrs = class_attrs[:self.num_attr_types]
+                        while len(attrs) < self.num_attr_types:
+                            attrs.append(attrs[-1] if attrs else '')
+                    all_descriptions.extend([str(attr) for attr in attrs])
                 else:
                     # Single description: replicate
-                    desc = class_attrs[0] if isinstance(class_attrs, list) else str(class_attrs)
+                    desc = str(class_attrs)
                     all_descriptions.extend([desc] * self.num_attr_types)
 
         # ========== Step 2: BiomedCLIP Encoding (frozen) ==========
@@ -3336,7 +3347,11 @@ class HierarchicalBiomedCLIPLanguageBackbone(BaseModule):
         device = next(self.model.parameters()).device
         tokens = tokens.to(device)
 
-        with torch.no_grad():
+        if len(self.frozen_modules) > 0:
+            with torch.no_grad():
+                attr_embeds = self.model.encode_text(tokens)  # [B*C*4, 512]
+                attr_embeds = attr_embeds / attr_embeds.norm(dim=-1, keepdim=True)
+        else:
             attr_embeds = self.model.encode_text(tokens)  # [B*C*4, 512]
             attr_embeds = attr_embeds / attr_embeds.norm(dim=-1, keepdim=True)
 
@@ -3525,22 +3540,34 @@ class HierarchicalCLIPLanguageBackbone(BaseModule):
         Returns:
             txt_feats: [B, num_classes, 512]
         """
+        if not isinstance(text, list) or len(text) == 0:
+            raise ValueError('text must be a non-empty batch list.')
+
         batch_size = len(text)
         num_classes = len(text[0])
+        if num_classes == 0:
+            raise ValueError('text must contain at least one class per batch.')
+
+        for batch_texts in text:
+            if not isinstance(batch_texts, list) or len(batch_texts) != num_classes:
+                raise ValueError('All batch entries must have the same number of classes.')
 
         # Flatten all descriptions
         all_descriptions = []
         for batch_texts in text:
             for class_attrs in batch_texts:
-                if isinstance(class_attrs, list) and len(class_attrs) == self.num_attr_types:
-                    all_descriptions.extend(class_attrs)
-                elif isinstance(class_attrs, list) and len(class_attrs) > 0:
-                    attrs = class_attrs[:self.num_attr_types]
-                    while len(attrs) < self.num_attr_types:
-                        attrs.append(attrs[-1])
-                    all_descriptions.extend(attrs)
+                if isinstance(class_attrs, list):
+                    if len(class_attrs) == 0:
+                        attrs = [''] * self.num_attr_types
+                    elif len(class_attrs) == self.num_attr_types:
+                        attrs = class_attrs
+                    else:
+                        attrs = class_attrs[:self.num_attr_types]
+                        while len(attrs) < self.num_attr_types:
+                            attrs.append(attrs[-1] if attrs else '')
+                    all_descriptions.extend([str(attr) for attr in attrs])
                 else:
-                    desc = class_attrs[0] if isinstance(class_attrs, list) else str(class_attrs)
+                    desc = str(class_attrs)
                     all_descriptions.extend([desc] * self.num_attr_types)
 
         # Tokenize
