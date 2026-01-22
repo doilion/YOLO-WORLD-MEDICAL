@@ -23,10 +23,11 @@ from .sparsemax_aggregator import (
     SoftmaxTextAggregation
 )
 
-from .iterative_fusion import (
-    IterativeCrossModalFusion,
-    ICMFWithSeverity
-)
+# TODO: iterative_fusion.py 文件缺失，暂时注释
+# from .iterative_fusion import (
+#     IterativeCrossModalFusion,
+#     ICMFWithSeverity
+# )
 
 __all__ = ['CSPLayerWithTwoConv',
            'MaxSigmoidAttnBlock',
