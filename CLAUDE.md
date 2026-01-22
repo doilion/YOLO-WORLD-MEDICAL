@@ -150,7 +150,7 @@ bbox_head=dict(
 根据实验经验，最优epoch一般不超过70，建议配置：
 
 ```python
-max_epochs = 80              # 总epoch数设为80（不需要100）
+max_epochs = 70              # 总epoch数设为70（最优epoch一般不超过70）
 close_mosaic_epochs = 0      # 取消最后N个epoch关闭Mosaic（设为0）
 save_epoch_intervals = 1     # 每个epoch都保存checkpoint
 ```
