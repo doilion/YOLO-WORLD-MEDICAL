@@ -1,0 +1,68 @@
+[
+  [
+    "cervical_hsil_scc-morphology: Cervical. Syncytial aggregates (HCG). Marked nuclear crowding and overlap. Spindle, caudate, or tadpole shapes (SCC). Keratinizing. Disorganized sheets.",
+    "cervical_hsil_scc-nuclear: Cervical. Markedly enlarged nucleus >3x. Highly irregular angular contour. Hyperchromatic coarse granular chromatin. Prominent macronucleoli (SCC).",
+    "cervical_hsil_scc-cytoplasm: Cervical. Scant basophilic immature cytoplasm (HSIL). Dense orangeophilic eosinophilic cytoplasm (SCC). Keratin pearls. High N/C ratio > 1:2.",
+    "cervical_hsil_scc-key_features: Cervical. Syncytial crowding. Spindle cells. Keratin pearls. Marked pleomorphism. Macronucleoli. High N/C ratio. Severe atypia."
+  ],
+  [
+    "cervical_candida-morphology: Cervical. Budding yeast forms. Pseudohyphae (long filaments). Distinct constrictions. Tangled masses. Spearing shish kebab effect.",
+    "cervical_candida-nuclear: Cervical. Host nuclei normal. Mild reactive enlargement. Smooth membrane. No atypia. Uniform chromatin.",
+    "cervical_candida-cytoplasm: Cervical. Eosinophilic to gray-brown organisms. Perinuclear halos (pseudokoilocytosis) in host cells. Vacuolization.",
+    "cervical_candida-key_features: Cervical. Budding yeast. Pseudohyphae filaments. Shish kebab effect. Eosinophilic spores. Fungal infection."
+  ],
+  [
+    "serous_effusion_ovarian_metastasis-morphology: Serous. Papillary formations. Marked overlapping. Cellular disorganization. Tight papillary clusters. Scalloped community borders.",
+    "serous_effusion_ovarian_metastasis-nuclear: Serous. Enlarged round oval nucleus. Anisonucleosis. Irregular membrane. Coarse granular chromatin. Prominent macronucleoli.",
+    "serous_effusion_ovarian_metastasis-cytoplasm: Serous. Scant to moderate cytoplasm. High N/C ratio. Cytoplasmic vacuolation. Indistinct borders.",
+    "serous_effusion_ovarian_metastasis-key_features: Serous. Psammoma bodies (laminated calcifications). Papillary structures. Scalloped borders. High N/C ratio. Metastatic adenocarcinoma."
+  ],
+  [
+    "serous_effusion_adenocarcinoma-morphology: Serous. Three-dimensional clusters (cell balls). Smooth community borders. Papillary acinar formations. Crowded sheets.",
+    "serous_effusion_adenocarcinoma-nuclear: Serous. Marked nuclear enlargement. Anisonucleosis. Irregular membrane. Coarse chromatin. Prominent nucleoli.",
+    "serous_effusion_adenocarcinoma-cytoplasm: Serous. Variable cytoplasm. Mucin vacuoles. Signet ring features. High N/C ratio > 1:2.",
+    "serous_effusion_adenocarcinoma-key_features: Serous. 3D cell balls. Nuclear atypia. Glandular architecture. Mucin vacuoles. Prominent nucleoli."
+  ],
+  [
+    "thyroid_suspicious_papillary_carcinoma-morphology: Thyroid. Focal papillaroid structures. Loosely cohesive clusters. Nuclear crowding. Abundant cellularity. Lack complex papillae.",
+    "thyroid_suspicious_papillary_carcinoma-nuclear: Thyroid. Enlarged oval nucleus. Pale chromatin. Focal nuclear grooves. Rare pseudoinclusions. Mild membrane irregularity.",
+    "thyroid_suspicious_papillary_carcinoma-cytoplasm: Thyroid. Scant to moderate cytoplasm. Increased N/C ratio. Variable density.",
+    "thyroid_suspicious_papillary_carcinoma-key_features: Thyroid. Focal nuclear grooves. Rare pseudoinclusions. Nuclear crowding. Pale chromatin. Suspicious for PTC."
+  ],
+  [
+    "thyroid_auc-morphology: Thyroid. Ambiguous architecture. Microfollicles. Crowding in trabecular arrangements. Sparsely cellular. Hurthle cells.",
+    "thyroid_auc-nuclear: Thyroid. Rare enlarged nuclei. Pale chromatin. Irregular nuclear outlines. Rare nuclear grooves. Minor atypia.",
+    "thyroid_auc-cytoplasm: Thyroid. Variable cytoplasm. Granular eosinophilic (Hurthle). Scant colloid.",
+    "thyroid_auc-key_features: Thyroid. Microfollicles. Focal crowding. Mild nuclear atypia. Pale chromatin. Atypia of undetermined significance."
+  ],
+  [
+    "thyroid_malignant-morphology: Thyroid. True papillae (PTC). Cribriform pattern. Bizarre giant cells (Anaplastic). Plasmacytoid spindle cells (MTC). Severely disordered.",
+    "thyroid_malignant-nuclear: Thyroid. Pseudoinclusions. Longitudinal grooves. Powdery chromatin (PTC). Salt-and-pepper chromatin (MTC). Pleomorphism. Coarse chromatin.",
+    "thyroid_malignant-cytoplasm: Thyroid. Scant cytoplasm. High N/C ratio. Granular cytoplasm (MTC). Bizarre morphology (Anaplastic).",
+    "thyroid_malignant-key_features: Thyroid. Psammoma bodies. True papillae. Nuclear pseudoinclusions. Nuclear grooves. Giant cells. Malignant."
+  ],
+  [
+    "thyroid_nondiagnostic-morphology: Thyroid. Scant cellularity. Insufficient follicular cells. Abundant blood background. Cyst fluid.",
+    "thyroid_nondiagnostic-nuclear: Thyroid. Degenerated nuclei. Poorly preserved. Cannot assess features. Naked nuclei.",
+    "thyroid_nondiagnostic-cytoplasm: Thyroid. Foamy macrophages (cyst fluid). Cholesterol crystals. Obscuring blood. Lysis artifacts.",
+    "thyroid_nondiagnostic-key_features: Thyroid. Insufficient cells. Blood only. Cyst fluid. Macrophages. Non-diagnostic specimen."
+  ],
+  [
+    "urine_hguc-morphology: Urine. Single dispersed cells. Discohesive. Pleomorphic shapes. Oval, elongated, or plasmacytoid cells. Non-superficial.",
+    "urine_hguc-nuclear: Urine. Markedly enlarged nucleus. Severe hyperchromasia. Markedly irregular membrane. Coarse clumped chromatin. Eccentric nucleus.",
+    "urine_hguc-cytoplasm: Urine. Scant cytoplasm. High N/C ratio > 0.7. Dense or vacuolated. Nucleus occupies >70% area.",
+    "urine_hguc-key_features: Urine. High N/C ratio > 0.7. Severe hyperchromasia. Irregular membrane. Coarse chromatin. Malignant urothelial."
+  ],
+  [
+    "respiratory_squamous_cell_carcinoma-morphology: Respiratory. Pleomorphism. Tadpole, fiber, spindle, caudate shapes. Keratin pearls. Intercellular bridges. Bizarre shapes.",
+    "respiratory_squamous_cell_carcinoma-nuclear: Respiratory. Coarse clumped chromatin. Hyperchromatic. Irregular thickened membrane. Anisokaryosis. High N/C ratio.",
+    "respiratory_squamous_cell_carcinoma-cytoplasm: Respiratory. Dense orangeophilic cytoplasm (Keratin). Eosinophilic. Well-defined borders. Thick cytoplasm.",
+    "respiratory_squamous_cell_carcinoma-key_features: Respiratory. Keratin pearls. Orangeophilia. Tadpole cells. Intercellular bridges. Squamous carcinoma."
+  ],
+  [
+    "respiratory_small_cell_carcinoma-morphology: Respiratory. Nuclear molding. Dense overlapping clusters. Small uniform cells. Crush artifact. Discohesive.",
+    "respiratory_small_cell_carcinoma-nuclear: Respiratory. Salt-and-pepper chromatin (stippled). Hyperchromatic. Angulated shape. Inconspicuous nucleoli. Mitoses.",
+    "respiratory_small_cell_carcinoma-cytoplasm: Respiratory. Extremely scant cytoplasm. Naked nuclei. High N/C ratio. Blue-tinged cyanophilic.",
+    "respiratory_small_cell_carcinoma-key_features: Respiratory. Nuclear molding. Salt-and-pepper chromatin. Scant cytoplasm. Crush artifact. Small blue cells."
+  ]
+]
