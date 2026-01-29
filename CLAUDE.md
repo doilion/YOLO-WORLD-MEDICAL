@@ -56,7 +56,7 @@ python -c "from mmengine.config import Config; c=Config.fromfile('configs/ours/<
 YOLOWorldDetector
 ├── backbone: MultiModalYOLOBackbone
 │   ├── image_model: YOLOv8 CSPDarknet (P3/P4/P5)
-│   └── text_model: CLIP / BiomedCLIP / HierarchicalBiomedCLIP
+│   └── text_model: CLIP / BiomedCLIP / Conch / HierarchicalBiomedCLIP
 ├── neck: YOLOWorldDualPAFPN / YOLOWorldICMFPAFPN
 └── bbox_head: YOLOWorldHead / YOLOWorldRankingHead
 ```
@@ -65,11 +65,13 @@ YOLOWorldDetector
 
 **关键文件**:
 - `yolo_world/models/detectors/yolo_world.py` - 主检测器
-- `yolo_world/models/backbones/mm_backbone.py` - 文本编码器 (CLIP/BiomedCLIP/Hierarchical)
-- `yolo_world/models/necks/yolo_world_pafpn.py` - PAFPN + ICMF 融合
-- `yolo_world/models/layers/iterative_fusion.py` - ICMF 迭代跨模态融合
+- `yolo_world/models/backbones/mm_backbone.py` - 文本编码器 (CLIP/BiomedCLIP/Conch/Hierarchical)
+- `yolo_world/models/necks/yolo_world_pafpn.py` - PAFPN + ICMF 融合 (`YOLOWorldICMFPAFPN` 类)
+- `yolo_world/models/layers/iterative_fusion.py` - ICMF 迭代跨模态融合模块
 - `yolo_world/models/losses/ranking_loss.py` - 医学排序损失
+- `yolo_world/models/dense_heads/yolo_world_ranking_head.py` - 排序头
 - `yolo_world/evaluation/custom_coco_metric.py` - ExcludeClassCocoMetric
+- `yolo_world/models/layers/sparsemax_aggregator.py` - 文本聚合 (Sparsemax/Entmax15/Softmax)
 
 ## 配置文件结构
 
@@ -105,10 +107,29 @@ text_model=dict(
 )
 ```
 
+### Conch (病理学编码器)
+```python
+text_model=dict(type='ConchLanguageBackbone', frozen_modules=['all'])
+```
+**注意**: Conch 需要 Python 3.9+，使用独立环境：
+```bash
+conda create -n yolo-world-py39 python=3.9 -y
+pip install conch-fork
+```
+
+### 层次化文本版本
+- **V2**: token级分析优化
+- **V3**: 改进特征描述
+- **V4**: 数值到自然语言转换 (如 "中等大小" 替代具体尺寸)
+
+对应文件: `data/text/tct_ngc_v3_hierarchical_v{2,3,4}_{base,novel}_classes.json`
+
 ## 核心创新模块
 
 ### ICMF (迭代跨模态融合)
 解决 YOLO-World 图像→文本融合不足问题 (vs GLIP 30次融合，YOLO-World 仅1次)
+
+**实现位置**: `yolo_world/models/necks/yolo_world_pafpn.py` (`YOLOWorldICMFPAFPN` 类)
 
 ```python
 neck=dict(
@@ -186,7 +207,7 @@ checkpoint=dict(
 python -c "import json; d=json.load(open('/root/datasets/TCT_NGC_v2/annotations/train_base.json')); print([c['name'] for c in d['categories']])"
 
 # 检查text定义
-python -c "import json; print(json.load(open('data/text/tct_ngc_v3_base_classes.json')))"
+python -c "import json; print(json.load(open('data/text/tct_ngc_v3_hierarchical_base_classes.json')))"
 
 # 监控显存
 watch -n 0.5 nvidia-smi
@@ -213,3 +234,8 @@ watch -n 0.5 nvidia-smi
 - `docs/GLIP_VS_YOLOWORLD_ANALYSIS.md` - GLIP vs YOLO-World 分析
 - `docs/V3_BIOMEDCLIP_EXPERIMENTS.md` - V3 实验结果
 - `docs/V3_CLIP_HIERARCHICAL_RANKING_EXPERIMENT.md` - CLIP 层次化 + 排序实验
+- `docs/V3_BIOMEDCLIP_HIERARCHICAL_RANKING_EXPERIMENT.md` - BiomedCLIP 层次化 + 排序
+- `docs/V3_BIOMEDCLIP_HIERARCHICAL_V2_EXPERIMENT.md` - BiomedCLIP 层次化 V2 实验
+- `docs/HIERARCHICAL_V4_TEXT_OPTIMIZATION.md` - V4 文本优化设计
+- `docs/TCT_NGC_Experiments_Summary.md` - 实验总结
+- `docs/MEDICAL_ENHANCEMENT_GUIDE.md` - 医学增强指南
