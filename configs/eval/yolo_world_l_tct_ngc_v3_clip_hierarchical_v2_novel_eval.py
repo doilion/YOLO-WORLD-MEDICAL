@@ -41,11 +41,14 @@ coco_val_dataset = dict(
 val_dataloader = dict(dataset=coco_val_dataset)
 test_dataloader = val_dataloader
 
-# 评估配置 - Novel 没有 negative 类别需要排除
+# 评估配置 - Novel 没有 negative 类别，使用标准 CocoMetric
 val_evaluator = dict(
+    _delete_=True,
+    type='mmdet.CocoMetric',
+    proposal_nums=(100, 300, 1000),
     ann_file='/root/datasets/TCT_NGC/annotations/test_novel_v2.json',
-    exclude_class_id=[],  # Novel 没有 negative 类别
-    classwise=True,  # 显示每类详细结果
+    classwise=True,
+    metric='bbox'
 )
 
 test_evaluator = val_evaluator

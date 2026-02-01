@@ -194,22 +194,28 @@ watch -n 0.5 nvidia-smi
 
 ## V3 实验结果汇总
 
-| # | 实验 | 文本编码器 | Best Epoch | Base mAP | Novel mAP | 服务器 |
-|---|------|-----------|------------|----------|-----------|--------|
-| 1 | CLIP (冻结) + 类名 | CLIP | 56 | **34.2%** | 3.7% | 2080_02 |
-| 2 | BiomedCLIP (冻结) + 类名 | BiomedCLIP | 65 | 33.0% | 2.2% | 2080_05 |
-| 3 | BiomedCLIP 层次化 (冻结) | BiomedCLIP | 48 | 28.3% | **7.2%** | 2080_02 |
-| 4 | BiomedCLIP 层次化 (训练) | BiomedCLIP | 16 | 28.2% | 5.6% | 2080_05 |
-| 5 | BiomedCLIP 层次化 + 排序损失 | BiomedCLIP | 44 | 27.3% | 4.6% | 2080_05 |
+| # | 实验 | 文本编码器 | 文本格式 | Best Epoch | Base mAP | Novel mAP | 服务器 |
+|---|------|-----------|----------|------------|----------|-----------|--------|
+| 1 | CLIP 基线 | CLIP (冻结) | 类名 | 56 | **34.2%** | 3.7% | 2080_02 |
+| 2 | BiomedCLIP 基线 | BiomedCLIP (冻结) | 类名 | 65 | 33.0% | 2.2% | 2080_05 |
+| 3 | BiomedCLIP 层次化 | BiomedCLIP (冻结) | 4属性 | 48 | 28.3% | **7.2%** | 2080_02 |
+| 4 | BiomedCLIP 层次化 (训练) | BiomedCLIP (训练) | 4属性 | 16 | 28.2% | 5.6% | 2080_05 |
+| 5 | BiomedCLIP 层次化 + 排序 | BiomedCLIP (冻结) | 4属性 | 44 | 27.3% | 4.6% | 2080_05 |
+| 6 | BiomedCLIP Expanded | BiomedCLIP (冻结) | Expanded | 37 | 31.1% | 6.0% | 2080_03 |
+| 7 | CLIP 层次化 V2 | CLIP (冻结) | 4属性 V2 | 35 | 28.5% | 6.1% | 2080_03 |
 
 **关键发现**:
-- 最佳 Base: CLIP (冻结) 34.2%
+- 最佳 Base: CLIP (冻结) + 类名 34.2%
 - 最佳 Novel: BiomedCLIP 层次化 (冻结) 7.2%
+- Expanded 描述是 Base/Novel 的折中方案 (31.1% / 6.0%)
 - 排序损失效果不佳，Base 和 Novel 均下降
+- 训练文本编码器容易过拟合，冻结更稳定
 
 ## 重要文档
 
 - `docs/ICMF_DESIGN.md` - ICMF 设计文档
 - `docs/GLIP_VS_YOLOWORLD_ANALYSIS.md` - GLIP vs YOLO-World 分析
-- `docs/V3_BIOMEDCLIP_EXPERIMENTS.md` - V3 实验结果
-- `docs/V3_CLIP_HIERARCHICAL_RANKING_EXPERIMENT.md` - CLIP 层次化 + 排序实验
+- `docs/TCT_NGC_Experiments_Summary.md` - V3 实验详细结果
+- `docs/2080_05/V3_BIOMEDCLIP_EXPERIMENTS.md` - BiomedCLIP 层次化实验
+- `docs/2080_03/V3_CLIP_HIERARCHICAL_V2_EXPERIMENT.md` - CLIP 层次化 V2 实验
+- `docs/2080_03/V3_BIOMEDCLIP_EXPANDED_EXPERIMENT.md` - BiomedCLIP Expanded 实验
