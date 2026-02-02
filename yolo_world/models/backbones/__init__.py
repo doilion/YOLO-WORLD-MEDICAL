@@ -18,7 +18,9 @@ from .mm_backbone import (
     ConchLanguageBackbone,
     ImageConditionedConchLanguageBackbone,
     BiomedCLIPLanguageBackbone,
-    HierarchicalBiomedCLIPLanguageBackbone
+    HierarchicalBiomedCLIPLanguageBackbone,
+    HierarchicalCLIPLanguageBackbone,
+    HierarchicalCLIPAdapterLanguageBackbone,
 )
 
 from .precomputed_backbone import PrecomputedLanguageBackbone
@@ -49,6 +51,8 @@ __all__ = [
     'ImageConditionedConchLanguageBackbone',
     'BiomedCLIPLanguageBackbone',
     'HierarchicalBiomedCLIPLanguageBackbone',
+    'HierarchicalCLIPLanguageBackbone',
+    'HierarchicalCLIPAdapterLanguageBackbone',
     'EnhancedMedicalCLIPAdapter',
     'MedicalTermAdapter',
     'OrganSpecificAdapter',

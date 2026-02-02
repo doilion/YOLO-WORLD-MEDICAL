@@ -198,24 +198,48 @@ watch -n 0.5 nvidia-smi
 |---|------|-----------|----------|------------|----------|-----------|--------|
 | 1 | CLIP 基线 | CLIP (冻结) | 类名 | 56 | **34.2%** | 3.7% | 2080_02 |
 | 2 | BiomedCLIP 基线 | BiomedCLIP (冻结) | 类名 | 65 | 33.0% | 2.2% | 2080_05 |
-| 3 | BiomedCLIP 层次化 | BiomedCLIP (冻结) | 4属性 | 48 | 28.3% | **7.2%** | 2080_02 |
+| 3 | BiomedCLIP 层次化 | BiomedCLIP (冻结) | 4属性 | 48 | 28.3% | 7.2% | 2080_02 |
 | 4 | BiomedCLIP 层次化 (训练) | BiomedCLIP (训练) | 4属性 | 16 | 28.2% | 5.6% | 2080_05 |
 | 5 | BiomedCLIP 层次化 + 排序 | BiomedCLIP (冻结) | 4属性 | 44 | 27.3% | 4.6% | 2080_05 |
 | 6 | BiomedCLIP Expanded | BiomedCLIP (冻结) | Expanded | 37 | 31.1% | 6.0% | 2080_03 |
 | 7 | CLIP 层次化 V2 | CLIP (冻结) | 4属性 V2 | 35 | 28.5% | 6.1% | 2080_03 |
+| 8 | BiomedCLIP 层次化 V2 (TBS) | BiomedCLIP (冻结) | 4属性 V2 | 36 | 29.0% | **9.8%** | 2080_02 |
+| 9 | CLIP 层次化 V4 + Adapter | CLIP (冻结) + Adapter | 4属性 V4 | 19 | 29.4% | 4.4% | 2080_05 |
 
 **关键发现**:
 - 最佳 Base: CLIP (冻结) + 类名 34.2%
-- 最佳 Novel: BiomedCLIP 层次化 (冻结) 7.2%
+- 最佳 Novel: BiomedCLIP 层次化 V2 (TBS) 9.8%
 - Expanded 描述是 Base/Novel 的折中方案 (31.1% / 6.0%)
 - 排序损失效果不佳，Base 和 Novel 均下降
 - 训练文本编码器容易过拟合，冻结更稳定
+- Adapter 微调对 CLIP 有改善但不如医学专用 BiomedCLIP
 
 ## 重要文档
 
 - `docs/ICMF_DESIGN.md` - ICMF 设计文档
 - `docs/GLIP_VS_YOLOWORLD_ANALYSIS.md` - GLIP vs YOLO-World 分析
-- `docs/TCT_NGC_Experiments_Summary.md` - V3 实验详细结果
-- `docs/2080_05/V3_BIOMEDCLIP_EXPERIMENTS.md` - BiomedCLIP 层次化实验
+- `docs/2080_02/TCT_NGC_Experiments_Summary.md` - V3 实验详细结果
+- `docs/2080_02/V3_BIOMEDCLIP_HIERARCHICAL_V2_EXPERIMENT.md` - V2 层次化 TBS 文本实验
 - `docs/2080_03/V3_CLIP_HIERARCHICAL_V2_EXPERIMENT.md` - CLIP 层次化 V2 实验
 - `docs/2080_03/V3_BIOMEDCLIP_EXPANDED_EXPERIMENT.md` - BiomedCLIP Expanded 实验
+- `docs/2080_05/V3_BIOMEDCLIP_EXPERIMENTS.md` - BiomedCLIP 层次化实验
+- `docs/2080_05/V3_CLIP_HIERARCHICAL_V4_ADAPTER_EXPERIMENT.md` - CLIP 层次化 V4 + Adapter 实验
+
+## 代码风格
+
+- 缩进: 4 空格
+- 行长: 79 字符
+- 格式化: YAPF + isort (`third_party/mmyolo/setup.cfg`)
+- 类名: `PascalCase`，函数/变量: `snake_case`
+- 模块注册: 使用 `@MODELS.register_module()` 装饰器
+- 冻结模块: `requires_grad = False` + `module.eval()` + `torch.no_grad()`
+
+## 测试 (MMYOLO 上游)
+
+```bash
+# 运行所有测试 (在 third_party/mmyolo 目录)
+cd third_party/mmyolo && pytest tests
+
+# 运行单个测试文件
+pytest tests/test_datasets/test_yolov5_coco.py
+```
