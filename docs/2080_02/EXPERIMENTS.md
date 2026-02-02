@@ -1,29 +1,39 @@
 # 2080_02 服务器实验记录
 
-> 服务器: 2080_02 (8× RTX 2080 Ti 11GB)
-> 更新日期: 2026-02-01
+> **服务器**: 2080_02 (8× RTX 2080 Ti 11GB)
+>
+> **数据集**: TCT_NGC V3 (可检测性驱动划分)
+>
+> **更新时间**: 2026-02-02
 
-## 实验汇总
+---
 
-| # | 实验名称 | 状态 | Best Epoch | Base mAP | Novel mAP | 备注 |
-|---|---------|------|------------|----------|-----------|------|
-| 1 | V3 CLIP (冻结) + 类名 | ✅ 完成 | 56 | **34.2%** | 3.7% | 基线实验 |
-| 2 | BiomedCLIP 层次化 (冻结) | ✅ 完成 | 48 | 28.3% | 7.2% | 4属性层次化描述 |
-| 3 | CLIP 层次化 + 排序损失 | ✅ 完成 | 29 | 24.7% | 2.0% | 效果不佳 |
-| 4 | CLIP 展开类名 | ✅ 完成 | 47 | 33.4% | 6.9% | 类名描述展开 |
-| 5 | BiomedCLIP 层次化 V2 | ✅ 完成 | 36 | 29.0% | **9.8%** | 优化token分布 |
-| 6 | CLIP 层次化 V4 | ✅ 完成 | 41 | 27.5% | 4.9% | 效果不佳 ❌ |
-| 7 | BiomedCLIP 层次化 V3 | 🔄 训练中 (43/70) | 33 | 27.4% | 6.2% | V3简化文本，不如V2 ❌ |
+## 实验概览
 
-## 详细实验信息
+| # | 实验名称 | 文本编码器 | 文本格式 | 训练时间 | Best Epoch | Base mAP | Novel mAP |
+|---|---------|-----------|----------|----------|------------|----------|-----------|
+| 1 | V3 CLIP 基线 | CLIP (冻结) | 类名 | 12-20 ~ 12-23 | 56/100 | **34.2%** | 3.7% |
+| 2 | BiomedCLIP 层次化 | BiomedCLIP (冻结) | 4属性 | 12-24 ~ 12-27 | 48/100 | 28.3% | 7.2% |
+| 3 | CLIP 层次化 + 排序损失 | CLIP (冻结) | 层次化 | 01-10 ~ 01-13 | 29/80 | 24.7% | 2.0% |
+| 4 | CLIP 展开类名 | CLIP (冻结) | Expanded | 01-01 ~ 01-05 | 47/100 | 33.4% | 6.9% |
+| 5 | BiomedCLIP 层次化 V2 | BiomedCLIP (冻结) | 4属性 V2 | 01-06 ~ 01-10 | 36/80 | 29.0% | **9.8%** |
+| 6 | CLIP 层次化 V4 | CLIP (冻结) | 4属性 V4 | 01-25 ~ 01-28 | 41/70 | 27.5% | 4.9% |
+| 7 | BiomedCLIP 层次化 V3 | BiomedCLIP (冻结) | 4属性 V3 | 01-28 ~ 进行中 | 33/70 | 27.4% | 6.2% |
 
-### 1. V3 CLIP (冻结) + 类名
+---
 
-**配置**: `configs/ours/yolo_world_l_tct_ngc_v3_base.py`
+## 实验 1: V3 CLIP 基线
 
-**目录**: `work_dirs/yolo_world_l_tct_ngc_v3_base/`
+### 基本信息
 
-**训练设置**:
+| 项目 | 值 |
+|------|-----|
+| 配置文件 | `configs/ours/yolo_world_l_tct_ngc_v3_base.py` |
+| 工作目录 | `work_dirs/yolo_world_l_tct_ngc_v3_base/` |
+| 最佳权重 | `best_coco_bbox_mAP_epoch_56.pth` |
+| 训练时间 | 2025-12-20 ~ 2025-12-23 |
+
+### 实验设置
 - 文本编码器: CLIP (冻结)
 - 文本描述: 简单类名
 - 训练 epochs: 100
@@ -44,7 +54,7 @@
 
 ---
 
-### 2. BiomedCLIP 层次化 (冻结)
+## 实验 2: BiomedCLIP 层次化
 
 **配置**: `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical.py`
 
@@ -67,7 +77,7 @@
 
 ---
 
-### 3. CLIP 层次化 + 排序损失
+## 实验 3: CLIP 层次化 + 排序损失
 
 **配置**: `configs/ours/yolo_world_l_tct_ngc_v3_clip_hierarchical_ranking.py`
 
@@ -88,7 +98,7 @@
 
 ---
 
-### 4. CLIP 展开类名
+## 实验 4: CLIP 展开类名
 
 **配置**: `configs/ours/yolo_world_l_tct_ngc_v3_expanded.py`
 
@@ -115,7 +125,7 @@
 
 ---
 
-### 5. BiomedCLIP 层次化 V2
+## 实验 5: BiomedCLIP 层次化 V2
 
 **配置**: `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2.py`
 
@@ -145,7 +155,7 @@
 
 ---
 
-### 6. CLIP 层次化 V4
+## 实验 6: CLIP 层次化 V4
 
 **配置**: `configs/ours/yolo_world_l_tct_ngc_v3_clip_hierarchical_v4.py`
 
@@ -186,7 +196,7 @@
 
 ---
 
-### 7. BiomedCLIP 层次化 V3
+## 实验 7: BiomedCLIP 层次化 V3
 
 **配置**: `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v3.py`
 
@@ -286,3 +296,7 @@ work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v3/ ~训练中 (43/70 
 2. ❌ ~~层次化 V4 (CLIP + 自然语言描述)~~ - 已完成，效果不佳
 3. ❓ BiomedCLIP 层次化 V4 - 用 V4 文本配合 BiomedCLIP
 4. ❓ 组合: 展开类名 + 层次化 V2 - 待测试
+
+---
+
+*文档更新时间: 2026-02-02*
