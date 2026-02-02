@@ -205,6 +205,7 @@ watch -n 0.5 nvidia-smi
 | 7 | CLIP 层次化 V2 | CLIP (冻结) | 4属性 V2 | 35 | 28.5% | 6.1% | 2080_03 |
 | 8 | BiomedCLIP 层次化 V2 (TBS) | BiomedCLIP (冻结) | 4属性 V2 | 36 | 29.0% | **9.8%** | 2080_02 |
 | 9 | CLIP 层次化 V4 + Adapter | CLIP (冻结) + Adapter | 4属性 V4 | 19 | 29.4% | 4.4% | 2080_05 |
+| 10 | BiomedCLIP 层次化 V4 | BiomedCLIP (冻结) | 4属性 V4 | 18 | 27.5% | 7.9% | 2080_03 |
 
 **关键发现**:
 - 最佳 Base: CLIP (冻结) + 类名 34.2%
@@ -213,6 +214,7 @@ watch -n 0.5 nvidia-smi
 - 排序损失效果不佳，Base 和 Novel 均下降
 - 训练文本编码器容易过拟合，冻结更稳定
 - Adapter 微调对 CLIP 有改善但不如医学专用 BiomedCLIP
+- V4 自然语言优化 (7.9%) 不及 V2 TBS 格式 (9.8%)
 
 ## 重要文档
 
@@ -222,6 +224,7 @@ watch -n 0.5 nvidia-smi
 - `docs/2080_02/V3_BIOMEDCLIP_HIERARCHICAL_V2_EXPERIMENT.md` - V2 层次化 TBS 文本实验
 - `docs/2080_03/V3_CLIP_HIERARCHICAL_V2_EXPERIMENT.md` - CLIP 层次化 V2 实验
 - `docs/2080_03/V3_BIOMEDCLIP_EXPANDED_EXPERIMENT.md` - BiomedCLIP Expanded 实验
+- `docs/2080_03/V3_BIOMEDCLIP_HIERARCHICAL_V4_EXPERIMENT.md` - BiomedCLIP 层次化 V4 实验
 - `docs/2080_05/V3_BIOMEDCLIP_EXPERIMENTS.md` - BiomedCLIP 层次化实验
 - `docs/2080_05/V3_CLIP_HIERARCHICAL_V4_ADAPTER_EXPERIMENT.md` - CLIP 层次化 V4 + Adapter 实验
 
