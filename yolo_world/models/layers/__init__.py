@@ -23,6 +23,8 @@ from .sparsemax_aggregator import (
     SoftmaxTextAggregation
 )
 
+from .llm_projection import LLMProjectionMLP
+
 # TODO: iterative_fusion.py 文件缺失，暂时注释
 # from .iterative_fusion import (
 #     IterativeCrossModalFusion,
@@ -40,4 +42,5 @@ __all__ = ['CSPLayerWithTwoConv',
            'SAVPEEncoder',
            'SparsemaxTextAggregation',
            'Entmax15TextAggregation',
-           'SoftmaxTextAggregation']
+           'SoftmaxTextAggregation',
+           'LLMProjectionMLP']

@@ -25,6 +25,8 @@ from .mm_backbone import (
 
 from .precomputed_backbone import PrecomputedLanguageBackbone
 
+from .llm_text_backbone import PrecomputedLLMBackbone
+
 from .enhanced_medical_adapter import (
     EnhancedMedicalCLIPAdapter,
     MedicalTermAdapter,
@@ -57,5 +59,6 @@ __all__ = [
     'MedicalTermAdapter',
     'OrganSpecificAdapter',
     'create_medical_adapter_config',
-    'create_organ_adapter_config'
+    'create_organ_adapter_config',
+    'PrecomputedLLMBackbone',
 ]
