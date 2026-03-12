@@ -119,8 +119,14 @@ class PrecomputedLLMBackbone(BaseModule):
 
         # Resolve text strings to embedding indices
         # Use first batch item as reference (all should be same classes)
+        # Handle both formats:
+        #   RandomLoadText (train): [["str1", "str2", ...], ...]
+        #   LoadText (eval): [[["str1a", "str1b"], ["str2a"]], ...]
         indices = []
         for txt in text[0]:
+            if isinstance(txt, list):
+                # LoadText format: take first text of each class
+                txt = txt[0] if len(txt) > 0 else ''
             idx = self._resolve_index(txt)
             indices.append(idx)
 
