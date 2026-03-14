@@ -105,6 +105,7 @@ model = dict(
             type='PrecomputedLLMBackbone',
             embeddings_path='data/embeddings/biomistral_expanded_4096.npy',
             class_info_path='data/embeddings/class_info.json',
+            pretrained_projection='data/embeddings/prealigned_mlp.pth',
             projection_cfg=dict(
                 type='LLMProjectionMLP',
                 input_dim=4096,
@@ -119,10 +120,15 @@ model = dict(
               text_enhancder=dict(type='ImagePoolingAttentionModule',
                                   embed_channels=256,
                                   num_heads=8)),
-    bbox_head=dict(type='YOLOWorldHead',
+    bbox_head=dict(type='YOLOWorldCorrespondenceHead',
                    head_module=dict(type='YOLOWorldHeadModule',
                                     embed_dims=text_channels,
-                                    num_classes=num_training_classes)),
+                                    num_classes=num_training_classes),
+                   correspondence_loss=dict(
+                       type='CorrespondenceDistillationLoss',
+                       teacher_embeddings_path='data/embeddings/biomistral_expanded_4096.npy',
+                       negative_pressure=0.3,
+                       loss_weight=0.1)),
     train_cfg=dict(assigner=dict(num_classes=num_training_classes)),
     test_cfg=dict(
         score_thr=0.001,
@@ -279,7 +285,7 @@ optim_wrapper = dict(
     paramwise_cfg=dict(
         custom_keys={
             'backbone.image_model': dict(lr_mult=0.01),
-            'backbone.text_model.projection': dict(lr_mult=1.0),
+            'backbone.text_model.projection': dict(lr_mult=0.1),
             'logit_scale': dict(weight_decay=0.0)
         }),
     constructor='YOLOWv5OptimizerConstructor')
@@ -322,6 +328,6 @@ env_cfg = dict(
 
 find_unused_parameters = False
 
-work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomistral_expanded'
+work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomistral_stego_aligned'
 
 resume = False

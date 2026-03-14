@@ -34,6 +34,7 @@ class PrecomputedLLMBackbone(BaseModule):
                  embeddings_path: str,
                  class_info_path: str,
                  projection_cfg: dict,
+                 pretrained_projection: Optional[str] = None,
                  init_cfg: OptMultiConfig = None):
         super().__init__(init_cfg=init_cfg)
 
@@ -73,6 +74,14 @@ class PrecomputedLLMBackbone(BaseModule):
 
         # Build MLP projection
         self.projection = MODELS.build(projection_cfg)
+
+        # Load pre-aligned MLP weights if provided
+        if pretrained_projection is not None:
+            state = torch.load(
+                pretrained_projection, map_location='cpu')
+            self.projection.load_state_dict(state, strict=True)
+            print(f'[PrecomputedLLMBackbone] Loaded pre-aligned '
+                  f'MLP from {pretrained_projection}')
 
     def _resolve_index(self, text_str: str) -> int:
         """Resolve a text string to embedding index.

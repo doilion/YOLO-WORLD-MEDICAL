@@ -9,6 +9,7 @@ from .long_tail_losses import (
 from .ranking_loss import (
     MedicalRankingLoss, MedicalOrdinalRankingLoss
 )
+from .correspondence_loss import CorrespondenceDistillationLoss
 
 __all__ = [
     'CoVMSELoss',
@@ -20,4 +21,5 @@ __all__ = [
     'MedicalLongTailLoss',
     'MedicalRankingLoss',
     'MedicalOrdinalRankingLoss',
+    'CorrespondenceDistillationLoss',
 ]
