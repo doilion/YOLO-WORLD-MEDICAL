@@ -113,6 +113,12 @@ plan.md
 *.backup
 *.bak
 
+# Analysis and intermediate outputs
+analysis_results/
+tools/analysis/
+paper/
+data/embeddings/
+
 # Distributed test temp directory
 .dist_test/
 
