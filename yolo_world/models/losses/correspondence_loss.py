@@ -9,6 +9,10 @@ ICLR 2022).
 Core idea: preserve the teacher's pairwise class similarity structure
 in the projected space, with 0-clamp to avoid pushing weakly-related
 classes into anti-alignment.
+
+IMPORTANT: Computes S matrix from raw embeddings + projection in
+original class order, avoiding batch text ordering issues from
+RandomLoadText.
 """
 import numpy as np
 import torch
@@ -21,78 +25,113 @@ from mmyolo.registry import MODELS
 class CorrespondenceDistillationLoss(nn.Module):
     """STEGO-inspired class-level correspondence distillation.
 
-    Precomputes teacher pairwise cosine similarity matrix F, then
-    at each forward pass computes student similarity S and applies:
-        L = -mean((F_ij - b) * max(S_ij, 0))
+    Computes student similarity S using the projection module directly
+    on raw teacher embeddings (in fixed original order), avoiding
+    ordering mismatches from RandomLoadText's per-sample shuffling.
 
-    The negative pressure b pushes weakly-similar teacher pairs
-    toward zero student similarity rather than high similarity.
+    NOTE on 31 vs 20 classes: This loss intentionally operates on ALL
+    classes (31 = 20 base + 11 novel) from the teacher embeddings.
+    This is by design — preserving the full inter-class structure
+    (including novel classes) helps the MLP maintain BioMistral's
+    medical semantic space, which benefits zero-shot novel detection.
+    The detection loss only trains on 20 base classes, but the
+    correspondence regularizer covers the complete class topology.
 
     Args:
         teacher_embeddings_path (str): Path to teacher .npy
-            embeddings [C, D]. Used to compute F matrix.
+            embeddings [C, D]. Used to compute F matrix and S.
+            Contains ALL classes (base + novel).
         negative_pressure (float): Bias b subtracted from F.
-            Default 0.3.
-        loss_weight (float): Scalar multiplier. Default 0.1.
+        loss_weight (float): Scalar multiplier.
     """
 
     def __init__(self,
                  teacher_embeddings_path: str,
-                 negative_pressure: float = 0.3,
-                 loss_weight: float = 0.1):
+                 negative_pressure: float = 0.6,
+                 loss_weight: float = 1.0):
         super().__init__()
         self.loss_weight = loss_weight
         self.negative_pressure = negative_pressure
 
-        # Load teacher embeddings and precompute F matrix
+        # Load teacher embeddings (all classes: base + novel)
         raw = np.load(teacher_embeddings_path).astype(np.float32)
         if raw.ndim == 3:
             raw = raw[:, 0, :]
-        # L2 normalize teacher embeddings
+
+        # Store raw (unnormalized) embeddings for projection
+        self.register_buffer(
+            'raw_embeddings', torch.from_numpy(raw.copy()))
+
+        # L2 normalize for F matrix computation
         norms = np.linalg.norm(raw, axis=1, keepdims=True)
         norms = np.maximum(norms, 1e-8)
-        raw = raw / norms
-        # F_ij = cosine_sim(teacher_i, teacher_j)
-        F_matrix = raw @ raw.T  # [C, C]
+        raw_normed = raw / norms
+        F_matrix = raw_normed @ raw_normed.T  # [C, C]
         self.register_buffer(
             'F_matrix', torch.from_numpy(F_matrix))
         self.num_classes = F_matrix.shape[0]
 
+        # Will be set by YOLOWorldDetector._link_corr_loss_projection()
+        object.__setattr__(self, '_projection_ref', None)
+
         print(f'[CorrespondenceDistillationLoss] '
-              f'Loaded {self.num_classes} teacher classes, '
+              f'Loaded {self.num_classes} classes (all base+novel), '
               f'b={negative_pressure}, weight={loss_weight}')
+
+    def set_projection(self, projection_module: nn.Module):
+        """Set reference to the backbone's projection MLP.
+
+        Stored as a plain attribute (not nn.Module attribute) to
+        avoid duplicate parameter registration in optimizer groups.
+        """
+        object.__setattr__(self, '_projection_ref', projection_module)
 
     def forward(self, text_feats: torch.Tensor) -> torch.Tensor:
         """Compute correspondence distillation loss.
 
+        Uses projection module to compute S from ALL raw embeddings
+        in original class order (base + novel, 31 classes).
+
         Args:
-            text_feats: [B, C, D] student text features
-                (should be L2-normalized or will be normalized).
+            text_feats: [B, C, D] — unused, kept for API compat.
 
         Returns:
             Scalar loss value.
-        """
-        # Use first batch item (all batches share same text)
-        feats = text_feats[0]  # [C, D]
-        feats = F.normalize(feats, dim=-1)
 
-        C = feats.shape[0]
-        # Only use the classes we have teacher data for
-        C_use = min(C, self.num_classes)
-        feats = feats[:C_use]
-        F_sub = self.F_matrix[:C_use, :C_use]
+        Raises:
+            RuntimeError: If projection reference was not linked.
+        """
+        projection = getattr(self, '_projection_ref', None)
+        if projection is None:
+            raise RuntimeError(
+                'CorrespondenceDistillationLoss: _projection_ref is '
+                'not set. YOLOWorldDetector._link_corr_loss_projection()'
+                ' must be called after model construction. '
+                'Do NOT silently fall back to text_feats[0] — that '
+                'path has batch ordering bugs.')
+
+        # Compute S from ALL classes in original fixed order
+        # This covers 31 classes (20 base + 11 novel)
+        # Temporarily disable dropout for stable correspondence
+        # but keep gradients flowing to projection parameters
+        was_training = projection.training
+        projection.eval()
+        try:
+            projected = projection(self.raw_embeddings)
+        finally:
+            projection.train(was_training)
+        feats = F.normalize(projected, dim=-1)
 
         # Student similarity: S_ij = cos(feat_i, feat_j)
-        S = torch.mm(feats, feats.t())  # [C_use, C_use]
+        S = torch.mm(feats, feats.t())  # [31, 31]
 
-        # STEGO loss: L = -mean((F_ij - b) * max(S_ij, 0))
-        # Exclude diagonal (self-similarity is trivially 1)
+        # STEGO loss: L = -mean(clamp(S_ij, 0) * (F_ij - b))
         mask = ~torch.eye(
-            C_use, dtype=torch.bool, device=feats.device)
-        F_off = F_sub[mask]
+            self.num_classes, dtype=torch.bool, device=feats.device)
+        F_off = self.F_matrix[mask]
         S_off = S[mask]
 
-        loss = -((F_off - self.negative_pressure)
-                 * torch.clamp(S_off, min=0)).mean()
+        loss = -(torch.clamp(S_off, min=0)
+                 * (F_off - self.negative_pressure)).mean()
 
         return self.loss_weight * loss

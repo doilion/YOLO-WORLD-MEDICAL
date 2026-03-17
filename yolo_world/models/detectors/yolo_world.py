@@ -29,6 +29,31 @@ class YOLOWorldDetector(YOLODetector):
         # 调用父类初始化
         super().__init__(*args, **kwargs)
 
+        # Link correspondence loss to backbone's projection
+        # so it can compute S in original class order
+        self._link_corr_loss_projection()
+
+    def _link_corr_loss_projection(self):
+        """Link correspondence loss to backbone's projection module.
+
+        This allows the correspondence loss to compute student
+        features in the original class order, bypassing batch
+        text ordering issues from RandomLoadText.
+        """
+        head = getattr(self, 'bbox_head', None)
+        corr_loss = getattr(head, 'corr_loss', None) if head else None
+        if corr_loss is None:
+            return
+
+        # Try to find projection in backbone
+        backbone = getattr(self, 'backbone', None)
+        text_model = getattr(backbone, 'text_model', None)
+        projection = getattr(text_model, 'projection', None)
+        if projection is not None:
+            corr_loss.set_projection(projection)
+            print('[YOLOWorldDetector] Linked correspondence loss '
+                  'to backbone projection')
+
     def loss(self, batch_inputs: Tensor,
              batch_data_samples: SampleList) -> Union[dict, list]:
         """计算一批输入和数据样本的损失

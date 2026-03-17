@@ -113,8 +113,30 @@ class PrecomputedLLMBackbone(BaseModule):
 
         return -1
 
+    def _resolve_text_list(self, text_list):
+        """Resolve a single sample's text list to embedding indices.
+
+        Args:
+            text_list: [cls_text_1, cls_text_2, ...] or
+                       [[cls_text_1a, ...], [cls_text_2a, ...], ...]
+
+        Returns:
+            List of integer indices.
+        """
+        indices = []
+        for txt in text_list:
+            if isinstance(txt, list):
+                # LoadText format: take first text of each class
+                txt = txt[0] if len(txt) > 0 else ''
+            idx = self._resolve_index(txt)
+            indices.append(idx)
+        return indices
+
     def forward(self, text: List[List[str]]) -> torch.Tensor:
         """Forward pass: map text to precomputed embeddings + project.
+
+        Each sample in the batch is processed independently to respect
+        the per-sample class ordering from RandomLoadText.
 
         Args:
             text: [[cls_text_1, cls_text_2, ...], ...] batch of text
@@ -125,39 +147,32 @@ class PrecomputedLLMBackbone(BaseModule):
         """
         batch_size = len(text)
         num_classes = len(text[0])
-
-        # Resolve text strings to embedding indices
-        # Use first batch item as reference (all should be same classes)
-        # Handle both formats:
-        #   RandomLoadText (train): [["str1", "str2", ...], ...]
-        #   LoadText (eval): [[["str1a", "str1b"], ["str2a"]], ...]
-        indices = []
-        for txt in text[0]:
-            if isinstance(txt, list):
-                # LoadText format: take first text of each class
-                txt = txt[0] if len(txt) > 0 else ''
-            idx = self._resolve_index(txt)
-            indices.append(idx)
-
-        # Gather embeddings
         device = self.raw_embeddings.device
-        emb_list = []
-        for idx in indices:
-            if idx >= 0 and idx < self.num_total_classes:
-                emb_list.append(self.raw_embeddings[idx])
-            else:
-                # Padding class — use zero vector
-                emb_list.append(torch.zeros(
-                    self.embed_dim, device=device))
 
-        # [num_classes, 4096]
-        emb = torch.stack(emb_list, dim=0)
+        # Process each sample's text independently
+        batch_embs = []
+        for b in range(batch_size):
+            indices = self._resolve_text_list(text[b])
 
-        # Project through MLP: [num_classes, 512]
-        projected = self.projection(emb)
+            # Gather embeddings for this sample
+            emb_list = []
+            for idx in indices:
+                if idx >= 0 and idx < self.num_total_classes:
+                    emb_list.append(self.raw_embeddings[idx])
+                else:
+                    emb_list.append(torch.zeros(
+                        self.embed_dim, device=device))
 
-        # Expand to batch: [B, num_classes, 512]
-        return projected.unsqueeze(0).expand(batch_size, -1, -1)
+            batch_embs.append(torch.stack(emb_list, dim=0))
+
+        # [B, num_classes, 4096]
+        emb = torch.stack(batch_embs, dim=0)
+
+        # Project through MLP: [B, num_classes, 512]
+        # Reshape for MLP: [B*num_classes, 4096] → [B*num_classes, 512]
+        B, C, D = emb.shape
+        projected = self.projection(emb.reshape(B * C, D))
+        return projected.reshape(B, C, -1)
 
     def forward_text(self, text):
         """Alias for forward() — compatibility with some callers."""

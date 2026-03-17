@@ -127,8 +127,8 @@ model = dict(
                    correspondence_loss=dict(
                        type='CorrespondenceDistillationLoss',
                        teacher_embeddings_path='data/embeddings/biomistral_expanded_4096.npy',
-                       negative_pressure=0.3,
-                       loss_weight=0.1)),
+                       negative_pressure=0.6,
+                       loss_weight=1.0)),
     train_cfg=dict(assigner=dict(num_classes=num_training_classes)),
     test_cfg=dict(
         score_thr=0.001,
@@ -328,6 +328,6 @@ env_cfg = dict(
 
 find_unused_parameters = False
 
-work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomistral_stego_aligned'
+work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomistral_pure_stego'
 
 resume = False
