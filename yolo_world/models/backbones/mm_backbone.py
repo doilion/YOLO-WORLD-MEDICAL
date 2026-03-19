@@ -46,9 +46,7 @@ from transformers import GPT2Tokenizer, GPT2LMHeadModel, GPT2Config
 import torch.nn as nn
 import torch.nn.functional as F
 import math
-from mmengine.model import BaseModule
-from mmyolo.registry import MODELS
-from transformers import CLIPTokenizer, CLIPTextModel, CLIPTextConfig
+from transformers import CLIPTokenizer, CLIPTextModel
 from peft import get_peft_model, LoraConfig, TaskType
 
 
@@ -336,8 +334,8 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
                        logger='current')
 
         # 注册warmup步数计数器（使用buffer，不参与梯度计算但会被保存）
-        self.register_buffer('global_step', torch.tensor(0, dtype=torch.long))
-        
+        self.register_buffer('adapter_global_step', torch.tensor(0, dtype=torch.long))
+
         # 冻结CLIP参数
         self._freeze_modules()
     
@@ -526,7 +524,7 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
 
                 # 计算warmup系数
                 if self.training and self.warmup_steps > 0:
-                    warmup_alpha = min(1.0, self.global_step.item() / self.warmup_steps)
+                    warmup_alpha = min(1.0, self.adapter_global_step.item() / self.warmup_steps)
                 else:
                     warmup_alpha = 1.0  # 推理时或不使用warmup时，完全使用adapter
 
@@ -560,9 +558,9 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
 
                 txt_feats = torch.stack(aggregated)  # [batch_size * num_classes, text_channels]
 
-                # 训练时更新global_step
+                # 训练时更新adapter_global_step
                 if self.training:
-                    self.global_step += 1
+                    self.adapter_global_step += 1
 
             else:
                 # 无图像条件时，简单平均多个描述
@@ -2906,7 +2904,7 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
                        logger='current')
 
         # 注册warmup步数计数器
-        self.register_buffer('global_step', torch.tensor(0, dtype=torch.long))
+        self.register_buffer('adapter_global_step', torch.tensor(0, dtype=torch.long))
 
         # 冻结Conch参数
         self._freeze_modules()
@@ -3045,7 +3043,7 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
 
             # 计算warmup系数
             if self.training and self.warmup_steps > 0:
-                warmup_alpha = min(1.0, self.global_step.item() / self.warmup_steps)
+                warmup_alpha = min(1.0, self.adapter_global_step.item() / self.warmup_steps)
             else:
                 warmup_alpha = 1.0  # 推理时或不使用warmup时，完全使用adapter
 
@@ -3083,9 +3081,9 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
 
             txt_feats = torch.stack(aggregated)  # [batch_size * num_classes, text_channels]
 
-            # 训练时更新global_step
+            # 训练时更新adapter_global_step
             if self.training:
-                self.global_step += 1
+                self.adapter_global_step += 1
 
         else:
             # 无图像条件时，简单平均多个描述

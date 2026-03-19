@@ -292,7 +292,7 @@ class MedicalHierarchicalLoss(nn.Module):
     
     def __init__(self,
                  hierarchy_weights: Optional[Dict[str, float]] = None,
-                 level_weights: List[float] = [1.0, 2.0, 3.0],
+                 level_weights: Optional[List[float]] = None,
                  loss_weight: float = 1.0):
         """初始化层次化损失
         
@@ -302,6 +302,8 @@ class MedicalHierarchicalLoss(nn.Module):
             loss_weight: 总体损失权重
         """
         super().__init__()
+        if level_weights is None:
+            level_weights = [1.0, 2.0, 3.0]
         self.loss_weight = loss_weight
         self.level_weights = level_weights
         
@@ -427,7 +429,6 @@ class MedicalHierarchicalLoss(nn.Module):
         return level_pred
 
 
-@MODELS.register_module()
 class MedicalBalancedSampler:
     """医学数据平衡采样器
     

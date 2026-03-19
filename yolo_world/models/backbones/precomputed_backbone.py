@@ -88,6 +88,8 @@ class PrecomputedLanguageBackbone(BaseModule):
             f'Loaded {len(self.text_embed)} classes '
             f'with embedding dimension {embed_dims}',
             logger='current')
+
+        self._mapping_logged = set()
     
     def forward(self, text: List[List[str]]) -> Tensor:
         """前向传播，返回预计算的文本特征
@@ -150,8 +152,6 @@ class PrecomputedLanguageBackbone(BaseModule):
                     original_name = class_name
                     class_name = self.class_name_mapping[class_name]
                     # 仅在第一次看到时打印，避免刷屏
-                    if not hasattr(self, '_mapping_logged'):
-                        self._mapping_logged = set()
                     if original_name not in self._mapping_logged:
                         logging.getLogger(__name__).debug(
                             "Mapped '%s' → '%s'",

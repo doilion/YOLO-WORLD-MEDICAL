@@ -263,8 +263,8 @@ class MedicalMultiScaleAugmentation(BaseTransform):
     """
     
     def __init__(self,
-                 scale_factors: List[float] = [0.5, 1.0, 1.5, 2.0],
-                 detail_levels: List[str] = ['low', 'medium', 'high'],
+                 scale_factors: List[float] = None,
+                 detail_levels: List[str] = None,
                  prob: float = 0.3):
         """初始化多尺度增强
         
@@ -274,6 +274,10 @@ class MedicalMultiScaleAugmentation(BaseTransform):
             prob: 应用概率
         """
         super().__init__()
+        if scale_factors is None:
+            scale_factors = [0.5, 1.0, 1.5, 2.0]
+        if detail_levels is None:
+            detail_levels = ['low', 'medium', 'high']
         self.scale_factors = scale_factors
         self.detail_levels = detail_levels
         self.prob = prob

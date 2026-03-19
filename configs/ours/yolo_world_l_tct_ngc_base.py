@@ -241,7 +241,7 @@ default_hooks = dict(
         lr_factor=0.01,
         max_epochs=max_epochs),
     checkpoint=dict(
-        max_keep_ckpts=5,
+        max_keep_ckpts=-1,  # 保留所有checkpoint
         save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         # 确保保存完整的优化器和调度器状态

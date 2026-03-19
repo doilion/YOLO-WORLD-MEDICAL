@@ -272,13 +272,14 @@ class EnhancedMedicalCLIPAdapter(BaseModule):
         # 获取目标层
         layers = self.text_model.text_model.encoder.layers
         
-        for layer_idx in self.target_layers:
+        for orig_idx in self.target_layers:
+            layer_idx = orig_idx
             if layer_idx < 0:
                 layer_idx = len(layers) + layer_idx
-            
+
             if 0 <= layer_idx < len(layers):
                 layer = layers[layer_idx]
-                layer_name = f'layer_{self.target_layers[self.target_layers.index(layer_idx)]}'
+                layer_name = f'layer_{orig_idx}'
                 
                 def create_hook(layer_name):
                     def hook_fn(module, input_args, output):
@@ -313,7 +314,7 @@ class EnhancedMedicalCLIPAdapter(BaseModule):
         encoded = {k: v.to(device) for k, v in encoded.items()}
         
         # 通过CLIP文本模型
-        with torch.cuda.amp.autocast():
+        with torch.no_grad(), torch.cuda.amp.autocast():
             outputs = self.text_model(**encoded)
             text_features = outputs.text_embeds
             

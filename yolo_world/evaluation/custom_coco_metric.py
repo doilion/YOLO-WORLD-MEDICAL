@@ -275,7 +275,7 @@ class ExcludeClassCocoMetric(CocoMetric):
                     continue
 
                 # 检查标签是否在有效范围内
-                if label >= len(self.cat_ids):
+                if label < 0 or label >= len(self.cat_ids):
                     self.logger.warning(f"标签 {label} 超出了cat_ids范围 {len(self.cat_ids)}，跳过")
                     continue
 
@@ -299,7 +299,7 @@ class ExcludeClassCocoMetric(CocoMetric):
                     continue
 
                 # 检查标签是否在有效范围内
-                if label >= len(self.cat_ids):
+                if label < 0 or label >= len(self.cat_ids):
                     self.logger.warning(f"标签 {label} 超出了cat_ids范围 {len(self.cat_ids)}，跳过")
                     continue
 

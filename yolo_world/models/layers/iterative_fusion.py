@@ -285,13 +285,14 @@ class ICMFWithSeverity(IterativeCrossModalFusion):
         Args:
             img_feats_list: List[Tensor]，多尺度图像特征
             txt_feats: Tensor [B, num_classes, txt_channels]
-            class_names: List[str]，预留接口
+            class_names: List[str]，预留接口（未实现）
 
         Returns:
             txt_feats_updated: Tensor [B, num_classes, txt_channels]
         """
-        # TODO: implement severity prior injection in _fuse_tokens.
+        # NOTE: severity prior injection not yet implemented.
         # class_names is kept for future API compatibility.
+        _ = class_names
 
         img_tokens = self._sample_and_project_img_feats(img_feats_list)
         txt_tokens = self.txt_proj(txt_feats)

@@ -284,10 +284,8 @@ class ALLLoadText:
 class LoadText:
     def __init__(self,
                  text_path: str = None,
-                 prompt_format: str = '{}',
-                 multi_prompt_flag: str = '/') -> None:
+                 prompt_format: str = '{}') -> None:
         self.prompt_format = prompt_format
-        self.multi_prompt_flag = multi_prompt_flag
         if text_path is not None:
             with open(text_path, 'r') as f:
                 self.class_texts = json.load(f)

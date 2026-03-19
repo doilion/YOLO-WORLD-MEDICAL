@@ -4,7 +4,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from typing import Dict, List, Optional
-import numpy as np
 import os
 import json
 from mmengine.logging import print_log
@@ -515,7 +514,7 @@ class MedicalLongTailLoss(nn.Module):
             
             return total_loss
             
-        except Exception as e:
+        except (RuntimeError, ValueError) as e:
             # 如果CB-Focal失败，回退到标准BCE损失
             logging.getLogger(__name__).error(
                 "MedicalLongTailLoss error: %s "

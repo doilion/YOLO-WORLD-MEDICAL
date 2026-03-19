@@ -7,7 +7,6 @@ from pathlib import Path
 import torch
 from transformers import AutoTokenizer, AutoModel
 import numpy as np
-from sklearn.metrics.pairwise import cosine_similarity
 
 
 class MedicalVocabularyExpander:
@@ -579,10 +578,13 @@ class MedicalVocabularyExpander:
         with open(output_path, 'w', encoding='utf-8') as f:
             json.dump(enhanced_vocab, f, ensure_ascii=False, indent=2)
         
-        print(f"Enhanced vocabulary saved to: {output_path}")
-        print(f"Total classes: {len(enhanced_vocab)}")
+        warnings.warn(
+            f"Enhanced vocabulary saved to: {output_path}")
+        warnings.warn(
+            f"Total classes: {len(enhanced_vocab)}")
         for i, (class_name, terms) in enumerate(zip(class_names, enhanced_vocab)):
-            print(f"  {i+1}. {class_name}: {len(terms)} terms")
+            warnings.warn(
+                f"  {i+1}. {class_name}: {len(terms)} terms")
     
     def get_medical_context_embedding(self, text: str) -> Optional[torch.Tensor]:
         """获取医学上下文嵌入"""
@@ -632,7 +634,9 @@ def create_enhanced_medical_vocabulary(class_names: List[str],
     with open(abbr_path, 'w', encoding='utf-8') as f:
         json.dump(expander.medical_abbreviations, f, ensure_ascii=False, indent=2)
     
-    print(f"Enhanced medical vocabulary files created in: {output_dir}")
+    warnings.warn(
+        f"Enhanced medical vocabulary files created in: "
+        f"{output_dir}")
 
 
 # 使用示例
