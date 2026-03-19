@@ -6,9 +6,6 @@ from .medical_losses import (
 from .long_tail_losses import (
     ClassBalancedFocalLoss, EqualizationLoss, MedicalLongTailLoss
 )
-from .ranking_loss import (
-    MedicalRankingLoss, MedicalOrdinalRankingLoss
-)
 from .correspondence_loss import CorrespondenceDistillationLoss
 
 __all__ = [
@@ -19,7 +16,5 @@ __all__ = [
     'ClassBalancedFocalLoss',
     'EqualizationLoss',
     'MedicalLongTailLoss',
-    'MedicalRankingLoss',
-    'MedicalOrdinalRankingLoss',
     'CorrespondenceDistillationLoss',
 ]

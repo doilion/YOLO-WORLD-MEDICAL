@@ -21,6 +21,7 @@ Reference:
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from mmengine.logging import print_log
 from typing import List, Union
 from torch import Tensor
 from mmdet.utils import ConfigType, OptMultiConfig
@@ -175,7 +176,11 @@ class VisualGuidedYOLOWorldPAFPN(YOLOWorldPAFPN):
                 guidance_channels=guidance_channels,  # 512
                 reduction_ratio=guidance_reduction_ratio
             )
-            print(f"VisualGuidanceAdapter已启用: P3 {in_channels[0]} <- guidance {guidance_channels}")
+            print_log(
+                f'VisualGuidanceAdapter已启用: '
+                f'P3 {in_channels[0]} <- '
+                f'guidance {guidance_channels}',
+                logger='current')
         else:
             self.visual_adapter = None
 

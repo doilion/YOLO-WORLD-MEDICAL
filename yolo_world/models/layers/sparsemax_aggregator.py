@@ -25,8 +25,10 @@ try:
     ENTMAX_AVAILABLE = True
 except ImportError:
     ENTMAX_AVAILABLE = False
-    print("警告: entmax库未安装，Sparsemax聚合器将不可用")
-    print("请运行: pip install entmax")
+    import warnings
+    warnings.warn(
+        'entmax库未安装，Sparsemax聚合器将不可用。'
+        '请运行: pip install entmax')
 
 
 class SparsemaxTextAggregation(BaseModule):

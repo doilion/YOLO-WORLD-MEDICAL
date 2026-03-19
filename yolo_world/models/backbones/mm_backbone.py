@@ -1,9 +1,11 @@
 # Copyright (c) Tencent Inc. All rights reserved.
 import itertools
+import warnings
 from typing import List, Sequence, Tuple, Optional, Dict, Any
 import torch
 from torch import Tensor
 from torch.nn.modules.batchnorm import _BatchNorm
+from mmengine.logging import print_log
 from mmengine.model import BaseModule
 from mmyolo.registry import MODELS
 from mmdet.utils import OptMultiConfig, ConfigType
@@ -15,7 +17,9 @@ try:
     from transformers import Qwen2Tokenizer, Qwen2Model, Qwen2Config
     QWEN2_AVAILABLE = True
 except ImportError:
-    print("Warning: Qwen2 models not available. Please upgrade transformers to >= 4.37.0 for Qwen2 support.")
+    warnings.warn(
+        'Qwen2 models not available. '
+        'Please upgrade transformers >= 4.37.0.')
     QWEN2_AVAILABLE = False
 
 # 条件导入Conch相关模块
@@ -23,7 +27,9 @@ try:
     from conch.open_clip_custom import create_model_from_pretrained, get_tokenizer
     CONCH_AVAILABLE = True
 except ImportError:
-    print("Warning: Conch models not available. Please install conch: pip install conch-fork")
+    warnings.warn(
+        'Conch models not available. '
+        'pip install conch-fork')
     CONCH_AVAILABLE = False
 
 # 条件导入open_clip (用于BiomedCLIP)
@@ -31,7 +37,9 @@ try:
     import open_clip
     OPEN_CLIP_AVAILABLE = True
 except ImportError:
-    print("Warning: open_clip not available. Please install: pip install open_clip_torch")
+    warnings.warn(
+        'open_clip not available. '
+        'pip install open_clip_torch')
     OPEN_CLIP_AVAILABLE = False
 from transformers import DistilBertTokenizer, DistilBertModel, DistilBertConfig
 from transformers import GPT2Tokenizer, GPT2LMHeadModel, GPT2Config
@@ -59,15 +67,16 @@ class HuggingVisionBackbone(BaseModule):
         self.norm_eval = norm_eval
         self.frozen_modules = frozen_modules
         self.model = AutoModel.from_pretrained(model_name)
+        self.out_indices = out_indices
 
         self._freeze_modules()
 
     def forward(self, image: Tensor) -> Tuple[Tensor]:
-        encoded_dict = self.image_model(pixel_values=image,
-                                        output_hidden_states=True)
+        encoded_dict = self.model(pixel_values=image,
+                                  output_hidden_states=True)
         hidden_states = encoded_dict.hidden_states
         img_feats = encoded_dict.get('reshaped_hidden_states', hidden_states)
-        img_feats = [img_feats[i] for i in self.image_out_indices]
+        img_feats = [img_feats[i] for i in self.out_indices]
         return tuple(img_feats)
 
     def _freeze_modules(self):
@@ -277,8 +286,10 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
                 use_layer_norm=use_layer_norm,
                 use_residual=use_residual
             )
-            print(f"ImageConditioned Adapter initialized with {self.adapter.get_num_params():,} parameters")
-            print(f"Warmup steps: {warmup_steps}, LayerNorm: {use_layer_norm}, Residual: {use_residual}")
+            print_log(f"ImageConditioned Adapter initialized with {self.adapter.get_num_params():,} parameters",
+                       logger='current')
+            print_log(f"Warmup steps: {warmup_steps}, LayerNorm: {use_layer_norm}, Residual: {use_residual}",
+                       logger='current')
         else:
             self.adapter = None
 
@@ -306,16 +317,20 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
             # 根据类型创建聚合器
             if aggregation_type == 'sparsemax':
                 self.aggregator = SparsemaxTextAggregation(**default_config)
-                print(f"Sparsemax文本聚合器已启用 (temperature={temperature})")
+                print_log(f"Sparsemax文本聚合器已启用 (temperature={temperature})",
+                           logger='current')
             elif aggregation_type == 'entmax15':
                 self.aggregator = Entmax15TextAggregation(**default_config)
-                print(f"Entmax15文本聚合器已启用 (temperature={temperature})")
+                print_log(f"Entmax15文本聚合器已启用 (temperature={temperature})",
+                           logger='current')
             elif aggregation_type == 'learned_softmax':
                 self.aggregator = SoftmaxTextAggregation(**default_config)
-                print(f"Learned Softmax文本聚合器已启用 (temperature={temperature})")
+                print_log(f"Learned Softmax文本聚合器已启用 (temperature={temperature})",
+                           logger='current')
         else:
             # 使用原有的内联softmax聚合
-            print(f"使用传统Softmax聚合 (aggregation_type={aggregation_type})")
+            print_log(f"使用传统Softmax聚合 (aggregation_type={aggregation_type})",
+                       logger='current')
 
         # 注册warmup步数计数器（使用buffer，不参与梯度计算但会被保存）
         self.register_buffer('global_step', torch.tensor(0, dtype=torch.long))
@@ -495,10 +510,7 @@ class ImageConditionedCLIPLanguageBackbone(BaseModule):
 
             # 可选: 打印稀疏度统计 (调试用)
             if self.training and torch.rand(1).item() < 0.01:  # 1%概率打印
-                stats = self.aggregator.get_sparsity_stats(weights)
-                print(f"Sparsemax Stats: zero_ratio={stats['zero_ratio']:.2f}, "
-                      f"active_descs={stats['active_descs_avg']:.2f}, "
-                      f"entropy={stats['entropy_avg']:.3f}")
+                pass  # Sparsemax stats logging disabled
 
         else:
             # ========== 旧路径: 原有的adapter聚合逻辑 ==========
@@ -718,7 +730,7 @@ class QwenLanguageBackbone(BaseModule):
         try:
             qwen_config.hidden_dropout_prob = dropout
             qwen_config.attention_probs_dropout_prob = dropout
-        except:
+        except AttributeError:
             pass
         
         self.model = Qwen2Model.from_pretrained(model_name, config=qwen_config)
@@ -1085,7 +1097,8 @@ class Llama32_1BLanguageBackbone(BaseModule):
             self.model = LlamaModel.from_pretrained(model_name, config=llama_config)
             
         except Exception as e:
-            print(f"Failed to load Llama3.2-1B model: {e}")
+            print_log(f"Failed to load Llama3.2-1B model: {e}",
+                       logger='current')
             # 回退到通用的AutoModel
             from transformers import AutoTokenizer, AutoModel, AutoConfig
             self.tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -1260,7 +1273,8 @@ class Llama32_3BLanguageBackbone(BaseModule):
             self.model = LlamaModel.from_pretrained(model_name, config=llama_config)
             
         except Exception as e:
-            print(f"Failed to load Llama3.2-3B model: {e}")
+            print_log(f"Failed to load Llama3.2-3B model: {e}",
+                       logger='current')
             # 回退到通用的AutoModel
             from transformers import AutoTokenizer, AutoModel, AutoConfig
             self.tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -1493,7 +1507,8 @@ class MultiModalYOLOBackbone(BaseModule):
 
             # 创建SAVPE编码器
             self.savpe_encoder = SAVPEEncoder(**default_savpe_config)
-            print(f"SAVPE Encoder已启用: {default_savpe_config}")
+            print_log(f"SAVPE Encoder已启用: {default_savpe_config}",
+                       logger='current')
 
         self.frozen_stages = frozen_stages
         self._freeze_stages()
@@ -1815,8 +1830,10 @@ class CLIPAdapterLanguageBackbone(BaseModule):
         add_residual_after = self.adapter_config.get('add_residual_after', False)
         use_enhanced = self.adapter_config.get('use_enhanced_adapter', True)
         
-        print(f"Adapter权重: {adapter_weight}, 原始模型权重: {original_weight}")
-        print(f"使用增强版Adapter: {use_enhanced}")
+        print_log(f"Adapter权重: {adapter_weight}, 原始模型权重: {original_weight}",
+                   logger='current')
+        print_log(f"使用增强版Adapter: {use_enhanced}",
+                   logger='current')
 
         def layer_output_hook(layer_idx):
             def hook(module, input, output):
@@ -2025,9 +2042,9 @@ class CLIPAdapterLanguageBackbone(BaseModule):
             txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
             return txt_feats
         except Exception as e:
-            print(f"forward方法中发生错误: {e}")
-            import traceback
-            traceback.print_exc()
+            import logging as _logging
+            _logging.getLogger(__name__).error(
+                "forward方法中发生错误: %s", e, exc_info=True)
             raise
 
     def _freeze_modules(self):
@@ -2165,10 +2182,12 @@ class LLaMALanguageBackbone(BaseModule):
                 if "lora_" not in name:
                     param.requires_grad = False
                     
-            print(f"LoRA enabled with r={lora_r}, alpha={lora_alpha}")
+            print_log(f"LoRA enabled with r={lora_r}, alpha={lora_alpha}",
+                       logger='current')
             
         except ImportError:
-            print("Warning: PEFT library not available, LoRA disabled")
+            print_log("Warning: PEFT library not available, LoRA disabled",
+                       logger='current')
             self.use_lora = False
     
     def forward(self, text: List[List[str]]) -> Tensor:
@@ -2586,8 +2605,10 @@ class ConchLanguageBackbone(BaseModule):
         self.max_length = max_length
         self.hf_auth_token = hf_auth_token
 
-        print(f"Loading Conch model: {model_name}")
-        print("Note: This may take a few minutes for first-time download...")
+        print_log(f"Loading Conch model: {model_name}",
+                   logger='current')
+        print_log("Note: This may take a few minutes for first-time download...",
+                   logger='current')
 
         # 使用Conch的专用API加载模型
         try:
@@ -2600,7 +2621,8 @@ class ConchLanguageBackbone(BaseModule):
             )
             # 获取tokenizer（不需要参数）
             self.tokenizer = get_tokenizer()
-            print("✓ Conch model loaded successfully!")
+            print_log("✓ Conch model loaded successfully!",
+                       logger='current')
         except Exception as e:
             raise RuntimeError(
                 f"Failed to load Conch model. Error: {str(e)}\n"
@@ -2613,11 +2635,16 @@ class ConchLanguageBackbone(BaseModule):
         # 冻结模块
         self._freeze_modules()
 
-        print(f"Conch Text Encoder initialized:")
-        print(f"  - Architecture: L12-E768-H12 (110M params)")
-        print(f"  - Output dims: {embed_dims}")
-        print(f"  - Frozen: {len(frozen_modules) > 0}")
-        print(f"  - Specialized for: Pathology/Medical images")
+        print_log(f"Conch Text Encoder initialized:",
+                   logger='current')
+        print_log(f"  - Architecture: L12-E768-H12 (110M params)",
+                   logger='current')
+        print_log(f"  - Output dims: {embed_dims}",
+                   logger='current')
+        print_log(f"  - Frozen: {len(frozen_modules) > 0}",
+                   logger='current')
+        print_log(f"  - Specialized for: Pathology/Medical images",
+                   logger='current')
 
     def _freeze_modules(self):
         """冻结指定的模块"""
@@ -2819,8 +2846,10 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
         self.max_length = max_length
         self.hf_auth_token = hf_auth_token
 
-        print(f"Loading Image-Conditioned Conch model: {model_name}")
-        print("Note: This may take a few minutes for first-time download...")
+        print_log(f"Loading Image-Conditioned Conch model: {model_name}",
+                   logger='current')
+        print_log("Note: This may take a few minutes for first-time download...",
+                   logger='current')
 
         # 使用Conch的专用API加载模型
         try:
@@ -2831,7 +2860,8 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
             )
             # 获取tokenizer
             self.tokenizer = get_tokenizer()
-            print("✓ Conch model loaded successfully!")
+            print_log("✓ Conch model loaded successfully!",
+                       logger='current')
         except Exception as e:
             raise RuntimeError(
                 f"Failed to load Conch model. Error: {str(e)}\n"
@@ -2855,15 +2885,22 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
                 use_layer_norm=use_layer_norm,
                 use_residual=use_residual
             )
-            print(f"ImageConditioned Adapter initialized with {self.adapter.get_num_params():,} parameters")
-            print(f"  - Hidden dim: {adapter_hidden_dim} (smaller than CLIP for Conch)")
-            print(f"  - Dropout: {adapter_dropout} (higher to prevent medical data overfitting)")
-            print(f"  - Temperature: {temperature} (lower for sharper weights)")
-            print(f"  - Warmup steps: {warmup_steps} (longer for stable Conch fine-tuning)")
-            print(f"  - LayerNorm: {use_layer_norm}, Residual: {use_residual}")
+            print_log(f"ImageConditioned Adapter initialized with {self.adapter.get_num_params():,} parameters",
+                       logger='current')
+            print_log(f"  - Hidden dim: {adapter_hidden_dim} (smaller than CLIP for Conch)",
+                       logger='current')
+            print_log(f"  - Dropout: {adapter_dropout} (higher to prevent medical data overfitting)",
+                       logger='current')
+            print_log(f"  - Temperature: {temperature} (lower for sharper weights)",
+                       logger='current')
+            print_log(f"  - Warmup steps: {warmup_steps} (longer for stable Conch fine-tuning)",
+                       logger='current')
+            print_log(f"  - LayerNorm: {use_layer_norm}, Residual: {use_residual}",
+                       logger='current')
         else:
             self.adapter = None
-            print("Adapter disabled - using pure Conch encoding")
+            print_log("Adapter disabled - using pure Conch encoding",
+                       logger='current')
 
         # 注册warmup步数计数器
         self.register_buffer('global_step', torch.tensor(0, dtype=torch.long))
@@ -2871,12 +2908,18 @@ class ImageConditionedConchLanguageBackbone(BaseModule):
         # 冻结Conch参数
         self._freeze_modules()
 
-        print(f"Image-Conditioned Conch Text Encoder initialized:")
-        print(f"  - Architecture: L12-E768-H12 (110M params)")
-        print(f"  - Output dims: {embed_dims}")
-        print(f"  - Frozen: {len(frozen_modules) > 0}")
-        print(f"  - Specialized for: Pathology/Medical images")
-        print(f"  - Image-conditioned: {enable_adapter}")
+        print_log(f"Image-Conditioned Conch Text Encoder initialized:",
+                   logger='current')
+        print_log(f"  - Architecture: L12-E768-H12 (110M params)",
+                   logger='current')
+        print_log(f"  - Output dims: {embed_dims}",
+                   logger='current')
+        print_log(f"  - Frozen: {len(frozen_modules) > 0}",
+                   logger='current')
+        print_log(f"  - Specialized for: Pathology/Medical images",
+                   logger='current')
+        print_log(f"  - Image-conditioned: {enable_adapter}",
+                   logger='current')
 
     def _freeze_modules(self):
         """冻结Conch模型参数"""

@@ -1,7 +1,9 @@
 # Copyright (c) Tencent Inc. All rights reserved.
+import logging
 import torch
 from torch import Tensor
 from typing import List, Optional, Dict
+from mmengine.logging import print_log
 from mmengine.model import BaseModule
 from mmyolo.registry import MODELS
 from mmdet.utils import OptMultiConfig
@@ -37,14 +39,20 @@ class PrecomputedLanguageBackbone(BaseModule):
         self.class_name_mapping = class_name_mapping or {}
         
         # 加载预计算的文本特征
-        print(f"Loading precomputed text features from: {text_embed_path}")
+        print_log(
+            f'Loading precomputed text features from: '
+            f'{text_embed_path}',
+            logger='current')
         self.text_embed = torch.load(text_embed_path, map_location='cpu')
         
         # 如果没有指定测试特征，使用训练特征
         if test_embed_path is None:
             self.test_embed = self.text_embed
         else:
-            print(f"Loading test text features from: {test_embed_path}")
+            print_log(
+                f'Loading test text features from: '
+                f'{test_embed_path}',
+                logger='current')
             self.test_embed = torch.load(test_embed_path, map_location='cpu')
         
         # 注册一个buffer用于设备同步
@@ -76,7 +84,10 @@ class PrecomputedLanguageBackbone(BaseModule):
             elif features.shape[0] != embed_dims:
                 raise ValueError(f"Feature dimension mismatch for class '{class_name}'")
         
-        print(f"Loaded {len(self.text_embed)} classes with embedding dimension {embed_dims}")
+        print_log(
+            f'Loaded {len(self.text_embed)} classes '
+            f'with embedding dimension {embed_dims}',
+            logger='current')
     
     def forward(self, text: List[List[str]]) -> Tensor:
         """前向传播，返回预计算的文本特征
@@ -142,7 +153,9 @@ class PrecomputedLanguageBackbone(BaseModule):
                     if not hasattr(self, '_mapping_logged'):
                         self._mapping_logged = set()
                     if original_name not in self._mapping_logged:
-                        print(f"Mapped '{original_name}' → '{class_name}'")
+                        logging.getLogger(__name__).debug(
+                            "Mapped '%s' → '%s'",
+                            original_name, class_name)
                         self._mapping_logged.add(original_name)
 
                 # 获取预计算特征
@@ -163,14 +176,19 @@ class PrecomputedLanguageBackbone(BaseModule):
                         if class_prefix and class_prefix == key_prefix:
                             features = embed_dict[key]
                             found = True
-                            print(f"Warning: Using fuzzy match for '{class_prefix}' - input text may be truncated")
+                            logging.getLogger(__name__).warning(
+                                "Using fuzzy match for '%s'"
+                                " - input text may be truncated",
+                                class_prefix)
                             break
                     
                     if not found:
                         # 如果还是找不到，使用默认特征或报错
                         display_name = class_name if len(class_name) <= 80 else class_name[:77] + '...'
-                        print(f"Warning: Class '{display_name}' not found in precomputed features")
-                        print(f"  Input length: {len(class_name)} chars")
+                        logging.getLogger(__name__).warning(
+                            "Class '%s' not found in precomputed"
+                            " features (input length: %d chars)",
+                            display_name, len(class_name))
                         
                         # 尝试使用默认类别的特征
                         default_classes = list(embed_dict.keys())
@@ -179,7 +197,10 @@ class PrecomputedLanguageBackbone(BaseModule):
                             default_display = default_classes[self.default_class_index]
                             if len(default_display) > 80:
                                 default_display = default_display[:77] + '...'
-                            print(f"Using features from class '{default_display}' as default")
+                            logging.getLogger(__name__).warning(
+                                "Using features from class"
+                                " '%s' as default",
+                                default_display)
                         else:
                             raise ValueError(f"Class '{class_name}' not found and no default available")
                 

@@ -1,6 +1,7 @@
 # Copyright (c) Tencent Inc. All rights reserved.
 import math
 import copy
+import warnings
 from typing import List, Optional, Tuple, Union, Sequence
 import torch
 import torch.nn as nn
@@ -660,13 +661,11 @@ class YOLOWorldHead(YOLOv8Head):
         else:
             flatten_objectness = [None for _ in range(num_imgs)]
         # 8400
-        # print(flatten_cls_scores.shape)
         results_list = []
         for (bboxes, scores, objectness,
              img_meta) in zip(flatten_decoded_bboxes, flatten_cls_scores,
                               flatten_objectness, batch_img_metas):
             ori_shape = img_meta['ori_shape']
-            # scale_factor = img_meta['scale_factor']   # 这里可能会出现键值不存在的问题 虽然还不知道是为什么
 
             # 添加错误处理，确保scale_factor存在
             if 'scale_factor' in img_meta:
@@ -680,7 +679,9 @@ class YOLOWorldHead(YOLOv8Head):
                                              img_w / ori_w, img_h / ori_h])
                 else:
                     # 如果无法计算，使用默认缩放因子1.0（不缩放）
-                    print("警告: 无法确定scale_factor，使用默认值1.0")
+                    warnings.warn(
+                        "无法确定scale_factor，使用默认值1.0",
+                        stacklevel=2)
                     scale_factor = np.array([1.0, 1.0, 1.0, 1.0])
 
                 # 将计算得到的scale_factor添加到img_meta中，以便后续使用
@@ -736,47 +737,6 @@ class YOLOWorldHead(YOLOv8Head):
                     ])
                 results.bboxes /= results.bboxes.new_tensor(
                     scale_factor).repeat((1, 2))
-
-            # # 替换为以下调试+修复代码:
-            # if rescale:
-            #     if pad_param is not None:
-            #         results.bboxes -= results.bboxes.new_tensor([
-            #             pad_param[2], pad_param[0], pad_param[2], pad_param[0]
-            #         ])
-            #
-            #     if hasattr(scale_factor, "shape"):
-            #         print(f"DEBUG - scale_factor shape: {scale_factor.shape}")
-            #     elif isinstance(scale_factor, list):
-            #         print(f"DEBUG - scale_factor length: {len(scale_factor)}")
-            #     print(f"DEBUG - results.bboxes shape: {results.bboxes.shape}")
-            #
-            #     # 修复维度不匹配问题
-            #     if isinstance(scale_factor, np.ndarray):
-            #         scale_factor = scale_factor.tolist()
-            #
-            #     if len(scale_factor) == 4:
-            #         # 标准情况: [w_scale, h_scale, w_scale, h_scale]
-            #         print(f"DEBUG - Using standard 4-element scale_factor")
-            #         results.bboxes /= results.bboxes.new_tensor(scale_factor)
-            #     elif len(scale_factor) == 2:
-            #         # 2元素情况: [w_scale, h_scale] → 需要复制为 [w_scale, h_scale, w_scale, h_scale]
-            #         print(f"DEBUG - Using 2-element scale_factor, repeating to 4 elements")
-            #         results.bboxes /= results.bboxes.new_tensor(scale_factor * 2)
-            #     elif len(scale_factor) == 8:
-            #         # 8元素情况: 只使用前4个元素
-            #         print(f"DEBUG - Using 8-element scale_factor, taking first 4 elements")
-            #         results.bboxes /= results.bboxes.new_tensor(scale_factor[:4])
-            #     else:
-            #         # 其他情况处理
-            #         print(f"WARNING - Unexpected scale_factor length: {len(scale_factor)}")
-            #         if len(scale_factor) > 4:
-            #             print(f"DEBUG - Taking first 4 elements from scale_factor")
-            #             results.bboxes /= results.bboxes.new_tensor(scale_factor[:4])
-            #         else:
-            #             # 重复元素直到达到4个
-            #             repeated_scale = scale_factor * (4 // len(scale_factor)) + scale_factor[:4 % len(scale_factor)]
-            #             print(f"DEBUG - Created repeated scale_factor: {repeated_scale}")
-            #             results.bboxes /= results.bboxes.new_tensor(repeated_scale)
 
             if cfg.get('yolox_style', False):
                 # do not need max_per_img

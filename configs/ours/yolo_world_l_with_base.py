@@ -305,7 +305,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/all_5/test_base.json',
     exclude_class_id='normal',
     classwise=False,
-    replace_with_second_best=False,
     metric='bbox'
 )
 

@@ -51,7 +51,6 @@ class YOLOv5GeneralGroundingDataset(BatchShapePolicyDataset, CocoDataset):
             ), f"Annotation ids in '{self.ann_file}' are not unique!"
 
         del self.coco
-        # print(len(data_list))
         return data_list
 
     def parse_data_info(self, raw_data_info: dict) -> Union[dict, List[dict]]:
@@ -133,7 +132,6 @@ class YOLOv5GeneralGroundingDataset(BatchShapePolicyDataset, CocoDataset):
         # NOTE: for detection task, we set `is_detection` to 1
         data_info['is_detection'] = 0
         data_info['instances'] = instances
-        # print(data_info['texts'])
         return data_info
 
     def filter_data(self) -> List[dict]:

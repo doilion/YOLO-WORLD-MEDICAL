@@ -314,7 +314,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/TCT_NGC/annotations/test_base_v2.json',
     exclude_class_id=negative_classes,
     classwise=False,
-    replace_with_second_best=False,
     metric='bbox'
 )
 

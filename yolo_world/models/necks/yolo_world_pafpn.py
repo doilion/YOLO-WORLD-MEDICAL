@@ -387,10 +387,6 @@ class YOLOWorldDualPAFPN(YOLOWorldPAFPN):
                 # 特征图数量，对应P3,P4,P5三个尺度
                 num_feats=len(out_channels),
             ))
-        
-        # 打印配置信息用于调试（生产环境可能需要移除）
-        print("Text Enhancer Config:", text_enhancder)
-        
         # 构建文本增强器模块
         # ImagePoolingAttentionModule通过池化注意力机制增强文本特征
         # 输入: txt_feats [B, num_classes, guide_channels], img_feats [3个尺度]
@@ -571,13 +567,12 @@ class YOLOWorldICMFPAFPN(YOLOWorldPAFPN):
         icmf_cfg = copy.deepcopy(icmf_cfg)
         icmf_cfg.update(
             dict(
-                # 图像特征通道数 (取最大值，因为 ICMF 会统一处理多尺度)
-                img_channels=int(max(out_channels) * widen_factor),
+                # 逐尺度图像特征通道数 (P3, P4, P5)
+                img_channels=[int(c * widen_factor)
+                              for c in out_channels],
                 # 文本特征通道数
                 txt_channels=guide_channels,
             ))
-
-        print("ICMF Config:", icmf_cfg)
 
         # 构建 ICMF 模块
         self.icmf = MODELS.build(icmf_cfg)

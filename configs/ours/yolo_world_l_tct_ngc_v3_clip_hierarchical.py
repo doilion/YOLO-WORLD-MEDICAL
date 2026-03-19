@@ -6,8 +6,8 @@ TCT_NGC V3 数据集 Base 训练配置 (OpenAI CLIP + 层次化医学文本编�
 - 类别数: 20 个 base 类别 (5个域混合)
 - 文本编码器: OpenAI CLIP (冻结) + 层次化融合层 (可学习)
 - 文本格式: 4属性层次化描述 (morphology, nuclear, cytoplasm, key_features)
-- 损失: 标准检测损失 (无排序损失)
-- 用途: 作为 CLIP + 排序损失实验的 baseline
+- 损失: 标准检测损失
+- 用途: 作为 CLIP 层次化文本实验的基线配置
 """
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
@@ -122,7 +122,7 @@ model = dict(
               text_enhancder=dict(type='ImagePoolingAttentionModule',
                                   embed_channels=256,
                                   num_heads=8)),
-    # 使用标准 YOLOWorldHead (无排序损失)
+    # 使用标准 YOLOWorldHead
     bbox_head=dict(type='YOLOWorldHead',
                    head_module=dict(type='YOLOWorldHeadModule',
                                     embed_dims=text_channels,
@@ -316,7 +316,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/TCT_NGC/annotations/test_base_v2.json',
     exclude_class_id=negative_classes,
     classwise=False,
-    replace_with_second_best=False,
     metric='bbox'
 )
 

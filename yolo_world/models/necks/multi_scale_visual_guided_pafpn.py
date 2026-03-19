@@ -16,6 +16,7 @@ Multi-Scale Visual-Guided PAFPN
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from mmengine.logging import print_log
 from typing import List, Union, Tuple
 from torch import Tensor
 from mmdet.utils import ConfigType, OptMultiConfig
@@ -205,8 +206,13 @@ class MultiScaleVisualGuidedYOLOWorldPAFPN(YOLOWorldPAFPN):
                         scale_name=scale_names[i]
                     )
                     self.visual_adapters.append(adapter)
-                    print(f"MultiScaleVisualGuidanceAdapter已启用: "
-                          f"{scale_names[i]} {channels} <- guidance {guidance_channels}")
+                    print_log(
+                        f'MultiScaleVisualGuidance'
+                        f'Adapter已启用: '
+                        f'{scale_names[i]} {channels}'
+                        f' <- guidance '
+                        f'{guidance_channels}',
+                        logger='current')
                 else:
                     self.visual_adapters.append(None)
         else:

@@ -307,7 +307,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/all_5/test_base.json',
     exclude_class_id='normal',
     classwise=False,
-    replace_with_second_best=False,
     metric='bbox'
 )
 
@@ -328,5 +327,5 @@ env_cfg = dict(
     mp_cfg=dict(mp_start_method='spawn', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 
-work_dir = './work_dir/yolo_world_l_with_tbs_random_text'
+work_dir = 'work_dirs/yolo_world_l_with_tbs'
 resume = False

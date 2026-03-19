@@ -133,7 +133,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/all_5/test_base.json',
     exclude_class_id='normal',  # 排除normal类
     classwise=True,  # 输出每个类别的详细AP
-    replace_with_second_best=False,
     metric='bbox'
 )
 

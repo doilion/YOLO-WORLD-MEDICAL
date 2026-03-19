@@ -76,7 +76,6 @@ class ImagePromptEncoder(nn.Module):
             left, top, right, bottom = scaled_bbox
             region_image = image[:, top:bottom + 1,
                                  left:right + 1].unsqueeze(0)
-            # print(region_image.shape)
             region_images.append(
                 F.interpolate(region_image,
                               size=(224, 224),
@@ -102,7 +101,6 @@ class ImagePromptEncoder(nn.Module):
                 embeddings = embeddings + 0.0 * self.projector(embeddings)
                 continue
             class_inds_per_image = class_inds[ind]
-            # print(class_inds)
             sample_embeddings = self.transform(images[ind], bboxes_per_img)
             sample_embeddings = self.projector(
                 sample_embeddings) + sample_embeddings
@@ -133,7 +131,6 @@ def sample_random_class_bboxes(bbox_labels, batch_size, min_area=64 * 64):
         area_per_image = (bbox_per_image[:, 2:] -
                           bbox_per_image[:, :2]).prod(dim=1)
         cls_per_image = cls_inds[image_ind]
-        # print(cls_per_image.shape, cls_per_image)
         unique_cls = torch.unique(cls_per_image)
         sample_bboxes_per_image = []
         sample_cls_per_image = []

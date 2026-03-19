@@ -2,7 +2,8 @@
 import copy
 import json
 import logging
-from typing import Callable, List, Union
+import warnings
+from typing import Callable, List, Optional, Union
 
 from mmengine.logging import print_log
 from mmengine.dataset.base_dataset import (
@@ -18,7 +19,7 @@ class MultiModalDataset:
                  dataset: Union[BaseDataset, dict],
                  class_text_path: str = None,
                  test_mode: bool = True,
-                 pipeline: List[Union[dict, Callable]] = [],
+                 pipeline: Optional[List[Union[dict, Callable]]] = None,
                  lazy_init: bool = False) -> None:
         self.dataset: BaseDataset
         if isinstance(dataset, dict):
@@ -31,17 +32,20 @@ class MultiModalDataset:
                 f'but got {dataset}')
 
         if class_text_path is not None:
-            self.class_texts = json.load(open(class_text_path, 'r'))
-            # ori_classes = self.dataset.metainfo['classes']
-            # assert len(ori_classes) == len(self.class_texts), \
-            #     ('The number of classes in the dataset and the class text'
-            #      'file must be the same.')
+            with open(class_text_path, 'r') as f:
+                self.class_texts = json.load(f)
+            ori_classes = self.dataset.metainfo.get('classes', ())
+            if ori_classes and len(ori_classes) != len(self.class_texts):
+                warnings.warn(
+                    f'class_text_path has {len(self.class_texts)} '
+                    f'entries but dataset has {len(ori_classes)}'
+                    f' classes ({class_text_path}).')
         else:
             self.class_texts = None
 
         self.test_mode = test_mode
         self._metainfo = self.dataset.metainfo
-        self.pipeline = Compose(pipeline)
+        self.pipeline = Compose(pipeline or [])
 
         self._fully_initialized = False
         if not lazy_init:
@@ -102,7 +106,7 @@ class MultiModalMixedDataset(MultiModalDataset):
                  class_text_path: str = None,
                  dataset_type: str = 'detection',
                  test_mode: bool = True,
-                 pipeline: List[Union[dict, Callable]] = [],
+                 pipeline: Optional[List[Union[dict, Callable]]] = None,
                  lazy_init: bool = False) -> None:
         self.dataset_type = dataset_type
         super().__init__(dataset,

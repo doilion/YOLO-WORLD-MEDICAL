@@ -294,7 +294,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/TCT_NGC/annotations/test_base_v2.json',
     exclude_class_id=negative_classes,
     classwise=False,
-    replace_with_second_best=False,
     metric='bbox'
 )
 
@@ -315,6 +314,6 @@ env_cfg = dict(
 
 find_unused_parameters = True
 
-work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_classname'
+work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomedclip'
 
 resume = False

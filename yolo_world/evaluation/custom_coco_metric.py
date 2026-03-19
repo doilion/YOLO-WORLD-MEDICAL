@@ -1,5 +1,4 @@
 # Copyright (c) OpenMMLab. All rights reserved.
-import copy
 import datetime
 import itertools
 import os.path as osp
@@ -46,13 +45,12 @@ class ExcludeClassCocoMetric(CocoMetric):
             - int: 单个类别内部索引
             - str: 单个类别名称
             - list: 多个类别ID或名称的列表
-        replace_with_second_best (bool): 是否用次优类别替换排除类别的预测
         *args, **kwargs: CocoMetric的其他参数
     """
 
-    def __init__(self, exclude_class_id, replace_with_second_best=False, *args, **kwargs):
-        # 确保启用classwise以便查看每个类别的指标
-        kwargs['classwise'] = True
+    def __init__(self, exclude_class_id, *args, **kwargs):
+        # 强制 classwise：类别排除逻辑需要逐类 AP
+        kwargs.setdefault('classwise', True)
         super().__init__(*args, **kwargs)
 
         # 支持单个或多个类别排除
@@ -71,7 +69,6 @@ class ExcludeClassCocoMetric(CocoMetric):
         self.exclude_class_name = None
         self.exclude_coco_id = None
 
-        self.replace_with_second_best = replace_with_second_best
         self.logger = MMLogger.get_current_instance()
 
         # 标记是否已经准备好
@@ -85,7 +82,8 @@ class ExcludeClassCocoMetric(CocoMetric):
         self.use_mp_eval = False
 
         self.logger.info(
-            f'创建排除类别评估器，排除类别ID/名称: {self.exclude_class_ids_input}, 替换为次优: {replace_with_second_best}')
+            f'创建排除类别评估器，排除类别ID/名称: '
+            f'{self.exclude_class_ids_input}')
 
     def prepare(self):
         """准备评估，打印必要信息并设置排除类别的信息"""
@@ -196,11 +194,8 @@ class ExcludeClassCocoMetric(CocoMetric):
         if not data_samples:
             return
 
-        # 深拷贝，避免修改原始数据
-        data_samples_copy = copy.deepcopy(data_samples)
-
         # 处理每个图片的数据
-        for data_sample in data_samples_copy:
+        for data_sample in data_samples:
             result = dict()
             result['img_id'] = data_sample['img_id']
 
@@ -289,15 +284,7 @@ class ExcludeClassCocoMetric(CocoMetric):
                 data['bbox'] = self.xyxy2xywh(bboxes[i])
                 data['score'] = float(scores[i])
 
-                # 获取正确的COCO类别ID
-                # 需要处理标签可能已经被重新映射的情况
-                if label >= self.exclude_class_id:
-                    # 如果有cat_ids并且标签已经重新映射
-                    coco_cat_id = self.cat_ids[label]
-                else:
-                    coco_cat_id = self.cat_ids[label]
-
-                data['category_id'] = coco_cat_id
+                data['category_id'] = self.cat_ids[label]
                 bbox_json_results.append(data)
 
             # segm结果

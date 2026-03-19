@@ -1,6 +1,7 @@
 # Copyright (c) Medical Enhancement
 import json
 import re
+import warnings
 from typing import Dict, List, Set, Tuple, Optional
 from pathlib import Path
 import torch
@@ -51,7 +52,9 @@ class MedicalVocabularyExpander:
                 self.medical_tokenizer = AutoTokenizer.from_pretrained(medical_bert_model)
                 self.medical_model = AutoModel.from_pretrained(medical_bert_model)
             except Exception as e:
-                print(f"Warning: Could not load medical BERT model: {e}")
+                warnings.warn(
+                    f'Could not load medical BERT '
+                    f'model: {e}')
                 self.use_medical_bert = False
         
         # 加载基础词汇表
@@ -394,7 +397,9 @@ class MedicalVocabularyExpander:
                 with open(self.base_vocab_path, 'r', encoding='utf-8') as f:
                     return json.load(f)
             except Exception as e:
-                print(f"Warning: Could not load base vocabulary: {e}")
+                warnings.warn(
+                    f'Could not load base vocabulary: '
+                    f'{e}')
         
         # 返回默认词汇表
         return self._create_default_vocabulary()
@@ -511,7 +516,8 @@ class MedicalVocabularyExpander:
             return matches
             
         except Exception as e:
-            print(f"Warning: Semantic matching failed: {e}")
+            warnings.warn(
+                    f'Semantic matching failed: {e}')
             return []
     
     def _context_match(self, term: str) -> List[str]:
@@ -593,7 +599,9 @@ class MedicalVocabularyExpander:
             return context_embedding
             
         except Exception as e:
-            print(f"Warning: Medical context embedding failed: {e}")
+            warnings.warn(
+                f'Medical context embedding failed: '
+                f'{e}')
             return None
 
 

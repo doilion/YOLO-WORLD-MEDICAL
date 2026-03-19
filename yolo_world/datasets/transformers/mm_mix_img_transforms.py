@@ -183,7 +183,6 @@ class BaseMultiModalMixImageTransform(BaseTransform, metaclass=ABCMeta):
             if None not in mix_results:
                 results['mix_results'] = mix_results
                 break
-            print('Repeated calculation')
         else:
             raise RuntimeError(
                 'The loading pipeline of the original dataset'
@@ -334,14 +333,12 @@ class MultiModalMosaic(BaseMultiModalMixImageTransform):
         Returns:
             results (dict): Updated result dict.
         """
-        # print("use mosaic")
         assert 'mix_results' in results
         mosaic_bboxes = []
         mosaic_bboxes_labels = []
         mosaic_ignore_flags = []
         mosaic_masks = []
         with_mask = True if 'gt_masks' in results else False
-        # print("with_mask: ", with_mask)
         # self.img_scale is wh format
         img_scale_w, img_scale_h = self.img_scale
 

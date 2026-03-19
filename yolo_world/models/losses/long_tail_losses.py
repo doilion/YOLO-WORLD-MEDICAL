@@ -1,4 +1,5 @@
 # Copyright (c) Medical Enhancement
+import logging
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -6,6 +7,7 @@ from typing import Dict, List, Optional
 import numpy as np
 import os
 import json
+from mmengine.logging import print_log
 from mmyolo.registry import MODELS
 from mmdet.models.losses.utils import weight_reduce_loss
 
@@ -59,11 +61,18 @@ class ClassBalancedFocalLoss(nn.Module):
                 import json
                 with open(freq_file, 'r') as f:
                     class_freq = json.load(f)
-                print(f"Loaded class frequencies from {freq_file}")
+                print_log(
+                    f'Loaded class frequencies from '
+                    f'{freq_file}',
+                    logger='current')
             elif class_freq is None:
                 # 使用估算的默认频率
                 class_freq = self._get_default_class_freq()
-                print("Warning: Using estimated class frequencies. Consider providing real statistics.")
+                print_log(
+                    'Using estimated class frequencies. '
+                    'Consider providing real statistics.',
+                    logger='current',
+                    level=logging.WARNING)
         else:
             # 不使用频率加权，所有类别权重相等
             class_freq = {}
@@ -135,7 +144,12 @@ class ClassBalancedFocalLoss(nn.Module):
                 # 未知类别使用默认权重
                 weight = 1.0
                 if self.use_class_freq:
-                    print(f"Warning: Class '{class_name}' not found in frequency statistics, using weight=1.0")
+                    print_log(
+                        f"Class '{class_name}' not found "
+                        f'in frequency statistics, '
+                        f'using weight=1.0',
+                        logger='current',
+                        level=logging.WARNING)
             weights.append(weight)
         
         # 归一化权重
@@ -503,8 +517,10 @@ class MedicalLongTailLoss(nn.Module):
             
         except Exception as e:
             # 如果CB-Focal失败，回退到标准BCE损失
-            print(f"MedicalLongTailLoss error: {e}")
-            print(f"pred.shape: {pred.shape}, target.shape: {target.shape}")
+            logging.getLogger(__name__).error(
+                "MedicalLongTailLoss error: %s "
+                "(pred.shape: %s, target.shape: %s)",
+                e, pred.shape, target.shape)
             
             # 回退到标准二分类交叉熵损失
             bce_loss = F.binary_cross_entropy_with_logits(pred, target, reduction='none')

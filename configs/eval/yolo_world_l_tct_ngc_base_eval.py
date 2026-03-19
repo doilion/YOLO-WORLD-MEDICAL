@@ -139,7 +139,6 @@ val_evaluator = dict(
     ann_file='/root/datasets/TCT_NGC/annotations/test_base.json',
     exclude_class_id=negative_classes,  # 排除所有 negative 类别
     classwise=True,  # 输出每个类别的详细评估结果
-    replace_with_second_best=False,
     metric='bbox'
 )
 

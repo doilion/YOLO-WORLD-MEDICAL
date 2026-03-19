@@ -476,11 +476,7 @@ class ImagePoolingAttentionModule(nn.Module):
         ]
         mlvl_image_features = torch.cat(mlvl_image_features,
                                         dim=-1).transpose(1, 2)
-        # print("debug--------------------------------------")
-        # print(text_features.shape)
-        # print(self.scale)
         q = self.query(text_features)
-        # print(q.shape)
         k = self.key(mlvl_image_features)
         v = self.value(mlvl_image_features)
 
@@ -503,8 +499,6 @@ class ImagePoolingAttentionModule(nn.Module):
             x = torch.matmul(attn_weight, v)
             x = x.permute(0, 2, 1, 3)
         x = self.proj(x.reshape(B, -1, self.embed_channels))
-        # print(x.shape)
-        # print(text_features.shape)
         # raise KeyError
         return x * self.scale + text_features
 

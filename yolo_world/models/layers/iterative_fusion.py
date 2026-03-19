@@ -258,20 +258,18 @@ class IterativeCrossModalFusion(BaseModule):
 
 @MODELS.register_module()
 class ICMFWithSeverity(IterativeCrossModalFusion):
-    """
-    带医学严重程度先验的迭代跨模态融合模块
+    """带医学先验的迭代跨模态融合模块（预留扩展）
 
-    在 ICMF 基础上，引入医学严重程度矩阵作为注意力偏置，
-    让语义相似（严重程度接近）的类别在融合时更容易交互。
+    当前行为等同于 IterativeCrossModalFusion。
+    severity_weight 和 class_names 参数为未来注入医学先验
+    （如严重程度偏置）预留接口。
 
     Args:
-        severity_path (str): 严重程度配置文件路径
-        severity_weight (float): 严重程度约束的权重
+        severity_weight (float): 严重程度约束的权重（预留）
         其他参数同 IterativeCrossModalFusion
     """
 
     def __init__(self,
-                 severity_path: str = None,
                  severity_weight: float = 0.1,
                  **kwargs):
         import warnings
@@ -280,72 +278,19 @@ class ICMFWithSeverity(IterativeCrossModalFusion):
             '计算，当前行为等同于 IterativeCrossModalFusion',
             stacklevel=2)
         super().__init__(**kwargs)
-
         self.severity_weight = severity_weight
-        self.severity_map = None
-
-        if severity_path is not None:
-            self._load_severity(severity_path)
-
-    def _load_severity(self, path):
-        """加载严重程度配置并构建相似度矩阵"""
-        import json
-
-        with open(path, 'r') as f:
-            severity_data = json.load(f)
-
-        # 展平为 {class_name: (domain, severity)}
-        self.severity_map = {}
-        for domain, classes in severity_data.items():
-            for cls_name, sev in classes.items():
-                self.severity_map[cls_name] = (domain, sev)
-
-    def _build_severity_bias(self, class_names, device):
-        """
-        构建严重程度相似度偏置矩阵
-
-        同域且严重程度接近的类别获得正偏置，促进信息交换
-        """
-        num_classes = len(class_names)
-        bias = torch.zeros(num_classes, num_classes, device=device)
-
-        for i, cls_i in enumerate(class_names):
-            info_i = self.severity_map.get(cls_i)
-            if info_i is None or info_i[1] < 0:
-                continue
-
-            domain_i, sev_i = info_i
-
-            for j, cls_j in enumerate(class_names):
-                if i == j:
-                    continue
-
-                info_j = self.severity_map.get(cls_j)
-                if info_j is None or info_j[1] < 0:
-                    continue
-
-                domain_j, sev_j = info_j
-
-                # 同域才有偏置
-                if domain_i == domain_j:
-                    # 严重程度越接近，偏置越大
-                    diff = abs(sev_i - sev_j)
-                    bias[i, j] = self.severity_weight / (1 + diff)
-
-        return bias
 
     def forward(self, img_feats_list, txt_feats, class_names=None):
         """
         Args:
             img_feats_list: List[Tensor]，多尺度图像特征
             txt_feats: Tensor [B, num_classes, txt_channels]
-            class_names: List[str]，类别名称列表（用于构建严重程度偏置）
+            class_names: List[str]，预留接口
 
         Returns:
             txt_feats_updated: Tensor [B, num_classes, txt_channels]
         """
         # TODO: implement severity prior injection in _fuse_tokens.
-        # _build_severity_bias() is ready but has no consumer yet.
         # class_names is kept for future API compatibility.
 
         img_tokens = self._sample_and_project_img_feats(img_feats_list)

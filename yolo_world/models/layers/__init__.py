@@ -25,11 +25,10 @@ from .sparsemax_aggregator import (
 
 from .llm_projection import LLMProjectionMLP
 
-# TODO: iterative_fusion.py 文件缺失，暂时注释
-# from .iterative_fusion import (
-#     IterativeCrossModalFusion,
-#     ICMFWithSeverity
-# )
+from .iterative_fusion import (
+    IterativeCrossModalFusion,
+    ICMFWithSeverity
+)
 
 __all__ = ['CSPLayerWithTwoConv',
            'MaxSigmoidAttnBlock',
@@ -43,4 +42,6 @@ __all__ = ['CSPLayerWithTwoConv',
            'SparsemaxTextAggregation',
            'Entmax15TextAggregation',
            'SoftmaxTextAggregation',
-           'LLMProjectionMLP']
+           'LLMProjectionMLP',
+           'IterativeCrossModalFusion',
+           'ICMFWithSeverity']
