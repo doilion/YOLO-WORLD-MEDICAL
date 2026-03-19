@@ -28,6 +28,10 @@ class LightweightCrossAttention(nn.Module):
                  num_heads: int = 8,
                  dropout: float = 0.0):
         super().__init__()
+        if embed_dim % num_heads != 0:
+            raise ValueError(
+                f'embed_dim ({embed_dim}) must be divisible '
+                f'by num_heads ({num_heads})')
         self.embed_dim = embed_dim
         self.num_heads = num_heads
         self.head_dim = embed_dim // num_heads
@@ -76,8 +80,9 @@ class LightweightCrossAttention(nn.Module):
         if attn_mask is not None:
             attn = attn + attn_mask.unsqueeze(1)
 
-        attn = F.softmax(attn, dim=-1)
+        attn = F.softmax(attn, dim=-1, dtype=torch.float32)
         attn = self.dropout(attn)
+        attn = attn.to(v.dtype)
 
         # 输出
         out = (attn @ v).transpose(1, 2).reshape(B, N_q, self.embed_dim)
@@ -95,7 +100,9 @@ class IterativeCrossModalFusion(BaseModule):
     解决现有轻量模型图像→文本融合不足的问题。
 
     Args:
-        img_channels (int): 图像特征通道数
+        img_channels (int or List[int]): 图像特征通道数。
+            int 时所有尺度共享同一投影层；
+            List[int] 时为每个尺度分别创建投影层（解决多尺度通道不一致）。
         txt_channels (int): 文本特征通道数
         embed_dim (int): 注意力嵌入维度
         num_heads (int): 注意力头数
@@ -107,7 +114,7 @@ class IterativeCrossModalFusion(BaseModule):
     """
 
     def __init__(self,
-                 img_channels: int = 256,
+                 img_channels=256,
                  txt_channels: int = 512,
                  embed_dim: int = 256,
                  num_heads: int = 8,
@@ -126,11 +133,22 @@ class IterativeCrossModalFusion(BaseModule):
         # 图像特征采样器
         self.img_sampler = nn.AdaptiveAvgPool2d((sample_size, sample_size))
 
-        # 图像特征投影（统一维度）
-        self.img_proj = nn.Sequential(
-            nn.Linear(img_channels, embed_dim),
-            nn.LayerNorm(embed_dim)
-        ) if img_channels != embed_dim else nn.Identity()
+        # 逐尺度图像特征投影（解决 P3/P4/P5 通道不一致问题）
+        if isinstance(img_channels, (list, tuple)):
+            self.img_projs = nn.ModuleList([
+                nn.Sequential(
+                    nn.Linear(c, embed_dim),
+                    nn.LayerNorm(embed_dim)
+                ) if c != embed_dim else nn.Identity()
+                for c in img_channels
+            ])
+        else:
+            self.img_projs = nn.ModuleList([
+                nn.Sequential(
+                    nn.Linear(img_channels, embed_dim),
+                    nn.LayerNorm(embed_dim)
+                ) if img_channels != embed_dim else nn.Identity()
+            ])
 
         # 文本特征投影
         self.txt_proj = nn.Sequential(
@@ -148,8 +166,7 @@ class IterativeCrossModalFusion(BaseModule):
             embed_dim=embed_dim, num_heads=num_heads, dropout=dropout
         )
 
-        # 输出投影（恢复原始维度）
-        self.img_out_proj = nn.Linear(embed_dim, img_channels) if img_channels != embed_dim else nn.Identity()
+        # 输出投影（恢复文本特征维度）
         self.txt_out_proj = nn.Linear(embed_dim, txt_channels) if txt_channels != embed_dim else nn.Identity()
 
         # LayerScale 参数（用于稳定训练）
@@ -161,37 +178,42 @@ class IterativeCrossModalFusion(BaseModule):
         self.norm_img = nn.LayerNorm(embed_dim)
         self.norm_txt = nn.LayerNorm(embed_dim)
 
-    def forward(self, img_feats_list, txt_feats):
-        """
-        Args:
-            img_feats_list: List[Tensor]，多尺度图像特征
-                - 每个 Tensor: [B, C, H_i, W_i]
-            txt_feats: Tensor [B, num_classes, txt_channels]
+    def _sample_and_project_img_feats(self, img_feats_list):
+        """Sample multi-scale image features and project them to embed_dim."""
+        if len(img_feats_list) == 0:
+            raise ValueError('img_feats_list must not be empty.')
 
-        Returns:
-            txt_feats_updated: Tensor [B, num_classes, txt_channels]
-        """
-        B = txt_feats.shape[0]
-        num_scales = len(img_feats_list)
+        num_projs = len(self.img_projs)
+        if num_projs not in (1, len(img_feats_list)):
+            raise ValueError(
+                'img_projs must either contain one shared projector or '
+                'match the number of feature scales, but got '
+                f'{num_projs} projectors for {len(img_feats_list)} scales.')
 
-        # 1. 采样并拼接多尺度图像特征
         img_sampled_list = []
-        for img_feat in img_feats_list:
-            # [B, C, H, W] -> [B, C, sample_size, sample_size]
+        for i, img_feat in enumerate(img_feats_list):
             sampled = self.img_sampler(img_feat)
-            # [B, C, s, s] -> [B, s*s, C]
             sampled = sampled.flatten(2).transpose(1, 2)
+            proj_idx = i if num_projs > 1 else 0
+            sampled = self.img_projs[proj_idx](sampled)
             img_sampled_list.append(sampled)
 
-        # [B, num_scales * sample_size^2, C]
-        img_tokens = torch.cat(img_sampled_list, dim=1)
+        return torch.cat(img_sampled_list, dim=1)
 
-        # 2. 投影到统一维度
-        img_tokens = self.img_proj(img_tokens)  # [B, N_img, embed_dim]
-        txt_tokens = self.txt_proj(txt_feats)   # [B, N_txt, embed_dim]
+    def _fuse_tokens(self, img_tokens, txt_tokens):
+        """Run iterative bidirectional fusion loop.
 
-        # 3. 迭代双向融合
-        for i in range(self.num_iters):
+        Subclasses can override this to inject extra logic (e.g. prior
+        biases) into the fusion iterations.
+
+        Args:
+            img_tokens: [B, N_img, embed_dim]
+            txt_tokens: [B, N_txt, embed_dim]
+
+        Returns:
+            (img_tokens, txt_tokens) after fusion.
+        """
+        for _ in range(self.num_iters):
             # 图像 → 文本：让文本特征看到图像内容
             txt_delta = self.img_to_txt(
                 self.norm_txt(txt_tokens),
@@ -210,7 +232,25 @@ class IterativeCrossModalFusion(BaseModule):
                 img_delta = self.gamma_img * img_delta
             img_tokens = img_tokens + img_delta
 
-        # 4. 输出投影（恢复文本特征维度）
+        return img_tokens, txt_tokens
+
+    def forward(self, img_feats_list, txt_feats):
+        """
+        Args:
+            img_feats_list: List[Tensor]，多尺度图像特征
+                - 每个 Tensor: [B, C_i, H_i, W_i]
+            txt_feats: Tensor [B, num_classes, txt_channels]
+
+        Returns:
+            txt_feats_updated: Tensor [B, num_classes, txt_channels]
+        """
+        # [B, num_scales * sample_size^2, embed_dim]
+        img_tokens = self._sample_and_project_img_feats(img_feats_list)
+        txt_tokens = self.txt_proj(txt_feats)  # [B, N_txt, embed_dim]
+
+        _, txt_tokens = self._fuse_tokens(img_tokens, txt_tokens)
+
+        # 输出投影（恢复文本特征维度）
         txt_feats_updated = self.txt_out_proj(txt_tokens)
 
         return txt_feats_updated
@@ -234,10 +274,15 @@ class ICMFWithSeverity(IterativeCrossModalFusion):
                  severity_path: str = None,
                  severity_weight: float = 0.1,
                  **kwargs):
+        import warnings
+        warnings.warn(
+            'ICMFWithSeverity: severity_bias 尚未注入注意力'
+            '计算，当前行为等同于 IterativeCrossModalFusion',
+            stacklevel=2)
         super().__init__(**kwargs)
 
         self.severity_weight = severity_weight
-        self.severity_matrix = None
+        self.severity_map = None
 
         if severity_path is not None:
             self._load_severity(severity_path)
@@ -299,48 +344,15 @@ class ICMFWithSeverity(IterativeCrossModalFusion):
         Returns:
             txt_feats_updated: Tensor [B, num_classes, txt_channels]
         """
-        # 如果提供了类别名称且有严重程度配置，构建偏置矩阵
-        severity_bias = None
-        if class_names is not None and self.severity_map is not None:
-            severity_bias = self._build_severity_bias(class_names, txt_feats.device)
+        # TODO: implement severity prior injection in _fuse_tokens.
+        # _build_severity_bias() is ready but has no consumer yet.
+        # class_names is kept for future API compatibility.
 
-        B = txt_feats.shape[0]
-        num_scales = len(img_feats_list)
-
-        # 1. 采样并拼接多尺度图像特征
-        img_sampled_list = []
-        for img_feat in img_feats_list:
-            sampled = self.img_sampler(img_feat)
-            sampled = sampled.flatten(2).transpose(1, 2)
-            img_sampled_list.append(sampled)
-
-        img_tokens = torch.cat(img_sampled_list, dim=1)
-
-        # 2. 投影到统一维度
-        img_tokens = self.img_proj(img_tokens)
+        img_tokens = self._sample_and_project_img_feats(img_feats_list)
         txt_tokens = self.txt_proj(txt_feats)
 
-        # 3. 迭代双向融合（带严重程度偏置）
-        for i in range(self.num_iters):
-            # 图像 → 文本
-            txt_delta = self.img_to_txt(
-                self.norm_txt(txt_tokens),
-                self.norm_img(img_tokens)
-            )
-            if self.use_layer_scale:
-                txt_delta = self.gamma_txt * txt_delta
-            txt_tokens = txt_tokens + txt_delta
+        _, txt_tokens = self._fuse_tokens(img_tokens, txt_tokens)
 
-            # 文本 → 图像
-            img_delta = self.txt_to_img(
-                self.norm_img(img_tokens),
-                self.norm_txt(txt_tokens)
-            )
-            if self.use_layer_scale:
-                img_delta = self.gamma_img * img_delta
-            img_tokens = img_tokens + img_delta
-
-        # 4. 输出投影
         txt_feats_updated = self.txt_out_proj(txt_tokens)
 
         return txt_feats_updated
