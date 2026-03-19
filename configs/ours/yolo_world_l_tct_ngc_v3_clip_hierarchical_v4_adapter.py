@@ -322,7 +322,7 @@ val_evaluator = dict(
     proposal_nums=(100, 300, 1000),
     ann_file='/root/datasets/TCT_NGC/annotations/test_base_v2.json',
     exclude_class_id=negative_classes,
-    classwise=False,
+    classwise=True,
     metric='bbox'
 )
 

@@ -302,7 +302,7 @@ val_evaluator = dict(
     proposal_nums=(100, 300, 1000),
     ann_file='/root/datasets/TCT_NGC/annotations/test_base.json',
     exclude_class_id=negative_classes,  # 排除所有 negative 类别
-    classwise=False,
+    classwise=True,
     metric='bbox'
 )
 

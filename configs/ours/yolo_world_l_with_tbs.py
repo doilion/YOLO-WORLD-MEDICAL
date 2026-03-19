@@ -306,7 +306,7 @@ val_evaluator = dict(
     proposal_nums=(100, 300, 1000),
     ann_file='/root/datasets/all_5/test_base.json',
     exclude_class_id='normal',
-    classwise=False,
+    classwise=True,
     metric='bbox'
 )
 

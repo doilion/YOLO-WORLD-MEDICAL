@@ -34,12 +34,23 @@ class MultiModalDataset:
         if class_text_path is not None:
             with open(class_text_path, 'r') as f:
                 self.class_texts = json.load(f)
-            ori_classes = self.dataset.metainfo.get('classes', ())
-            if ori_classes and len(ori_classes) != len(self.class_texts):
-                warnings.warn(
-                    f'class_text_path has {len(self.class_texts)} '
-                    f'entries but dataset has {len(ori_classes)}'
-                    f' classes ({class_text_path}).')
+            if not isinstance(self.class_texts, list):
+                raise TypeError(
+                    f'class_text_path should contain a '
+                    f'JSON list, got '
+                    f'{type(self.class_texts).__name__}'
+                    f' ({class_text_path})')
+            ori_classes = self.dataset.metainfo.get(
+                'classes', ())
+            if (ori_classes
+                    and len(ori_classes)
+                    != len(self.class_texts)):
+                raise ValueError(
+                    f'class_text_path has '
+                    f'{len(self.class_texts)} entries '
+                    f'but dataset has '
+                    f'{len(ori_classes)} classes '
+                    f'({class_text_path})')
         else:
             self.class_texts = None
 

@@ -75,7 +75,10 @@ class HuggingVisionBackbone(BaseModule):
         encoded_dict = self.model(pixel_values=image,
                                   output_hidden_states=True)
         hidden_states = encoded_dict.hidden_states
-        img_feats = encoded_dict.get('reshaped_hidden_states', hidden_states)
+        img_feats = getattr(
+            encoded_dict,
+            'reshaped_hidden_states',
+            hidden_states)
         img_feats = [img_feats[i] for i in self.out_indices]
         return tuple(img_feats)
 
