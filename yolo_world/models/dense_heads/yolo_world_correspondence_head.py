@@ -9,6 +9,7 @@ from typing import List, Optional, Tuple, Union
 
 import torch
 from torch import Tensor
+from mmengine.logging import print_log
 from mmyolo.registry import MODELS
 from mmdet.structures import SampleList
 
@@ -36,8 +37,10 @@ class YOLOWorldCorrespondenceHead(YOLOWorldHead):
 
         if correspondence_loss is not None:
             self.corr_loss = MODELS.build(correspondence_loss)
-            print('[YOLOWorldCorrespondenceHead] '
-                  'Correspondence loss enabled')
+            print_log(
+                '[YOLOWorldCorrespondenceHead] '
+                'Correspondence loss enabled',
+                logger='current')
         else:
             self.corr_loss = None
 

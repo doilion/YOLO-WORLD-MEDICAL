@@ -1,7 +1,7 @@
 # ========== 基础配置 ==========
 """
 TCT_NGC V3 BioMistral Expanded 训练配置
-- 数据集: /home1/liwenjie/TCT_NGC/
+- 数据集: /root/datasets/TCT_NGC/
 - 标注文件: annotations/train_base_v2.json, test_base_v2.json
 - 类别数: 20 个 base 类别 (5个域混合)
 - 文本编码器: BioMistral-7B 预计算 + MLP投影 (4096→512)
@@ -191,7 +191,7 @@ coco_train_dataset = dict(
     dataset=dict(
         metainfo=dict(classes=classes),
         type='YOLOv5CocoDataset',
-        data_root='/home1/liwenjie/TCT_NGC',
+        data_root='/root/datasets/TCT_NGC',
         ann_file='annotations/train_base_v2.json',
         data_prefix=dict(img=''),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
@@ -220,7 +220,7 @@ coco_val_dataset = dict(
     dataset=dict(
         type='YOLOv5CocoDataset',
         metainfo=dict(classes=classes),
-        data_root='/home1/liwenjie/TCT_NGC',
+        data_root='/root/datasets/TCT_NGC',
         ann_file='annotations/test_base_v2.json',
         data_prefix=dict(img=''),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
@@ -304,10 +304,9 @@ val_evaluator = dict(
     _delete_=True,
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 300, 1000),
-    ann_file='/home1/liwenjie/TCT_NGC/annotations/test_base_v2.json',
+    ann_file='/root/datasets/TCT_NGC/annotations/test_base_v2.json',
     exclude_class_id=negative_classes,
     classwise=False,
-    replace_with_second_best=False,
     metric='bbox'
 )
 
@@ -328,6 +327,6 @@ env_cfg = dict(
 
 find_unused_parameters = False
 
-work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomistral_pure_stego'
+work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomistral_expanded'
 
 resume = False

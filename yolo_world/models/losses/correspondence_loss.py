@@ -18,6 +18,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from mmengine.logging import print_log
 from mmyolo.registry import MODELS
 
 
@@ -74,9 +75,13 @@ class CorrespondenceDistillationLoss(nn.Module):
         # Will be set by YOLOWorldDetector._link_corr_loss_projection()
         object.__setattr__(self, '_projection_ref', None)
 
-        print(f'[CorrespondenceDistillationLoss] '
-              f'Loaded {self.num_classes} classes (all base+novel), '
-              f'b={negative_pressure}, weight={loss_weight}')
+        print_log(
+            f'[CorrespondenceDistillationLoss] '
+            f'Loaded {self.num_classes} classes '
+            f'(all base+novel), '
+            f'b={negative_pressure}, '
+            f'weight={loss_weight}',
+            logger='current')
 
     def set_projection(self, projection_module: nn.Module):
         """Set reference to the backbone's projection MLP.

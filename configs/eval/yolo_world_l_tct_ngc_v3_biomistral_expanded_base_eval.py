@@ -5,5 +5,6 @@
 """
 _base_ = '../ours/yolo_world_l_tct_ngc_v3_biomistral_expanded.py'
 
-# 使用训练配置中的 base 类别和评估设置，无需额外修改
-# Base 评估直接复用训练配置的 val_evaluator
+# 覆盖 classwise 为 True 以获取 per-class AP
+val_evaluator = dict(classwise=True)
+test_evaluator = dict(classwise=True)

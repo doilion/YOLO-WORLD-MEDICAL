@@ -58,7 +58,7 @@ YOLOWorldDetector
 │   ├── image_model: YOLOv8 CSPDarknet (P3/P4/P5)
 │   └── text_model: CLIP / BiomedCLIP / Conch / HierarchicalBiomedCLIP
 ├── neck: YOLOWorldDualPAFPN / YOLOWorldICMFPAFPN
-└── bbox_head: YOLOWorldHead / YOLOWorldRankingHead
+└── bbox_head: YOLOWorldHead / YOLOWorldCorrespondenceHead
 ```
 
 **数据流**: 图像→CSPDarknet→(P3,P4,P5) + 文本→CLIP→txt_feats → DualPAFPN融合 → Head检测
@@ -68,8 +68,7 @@ YOLOWorldDetector
 - `yolo_world/models/backbones/mm_backbone.py` - 文本编码器 (CLIP/BiomedCLIP/Conch/Hierarchical)
 - `yolo_world/models/necks/yolo_world_pafpn.py` - PAFPN + ICMF 融合 (`YOLOWorldICMFPAFPN` 类)
 - `yolo_world/models/layers/iterative_fusion.py` - ICMF 迭代跨模态融合模块
-- `yolo_world/models/losses/ranking_loss.py` - 医学排序损失
-- `yolo_world/models/dense_heads/yolo_world_ranking_head.py` - 排序头
+- `yolo_world/models/dense_heads/yolo_world_correspondence_head.py` - 对应蒸馏头
 - `yolo_world/evaluation/custom_coco_metric.py` - ExcludeClassCocoMetric
 - `yolo_world/models/layers/sparsemax_aggregator.py` - 文本聚合 (Sparsemax/Entmax15/Softmax)
 
@@ -79,12 +78,11 @@ YOLOWorldDetector
 configs/ours/          # 训练配置
 configs/eval/          # 评估配置 (base_eval.py / novel_eval.py)
 data/text/             # 类别文本定义 JSON
-data/severity/         # 严重程度分级 JSON
 ```
 
 **命名规则**: `yolo_world_l_tct_ngc_v{1,2,3}_{encoder}_{feature}.py`
 - encoder: `base` (CLIP), `biomedclip`, `clip_hierarchical`
-- feature: `train_text`, `hierarchical`, `ranking`, `icmf`
+- feature: `train_text`, `hierarchical`, `icmf`, `expanded`, `adapter`
 
 ## 文本编码器
 
@@ -138,19 +136,6 @@ neck=dict(
         type='IterativeCrossModalFusion',
         num_iters=3,     # 迭代次数
         sample_size=7,   # 7×7=49 特征/尺度
-    ))
-```
-
-### 排序损失 (Ranking Loss)
-通过医学严重程度约束文本嵌入空间
-
-```python
-bbox_head=dict(
-    type='YOLOWorldRankingHead',
-    ranking_loss=dict(
-        type='MedicalRankingLoss',
-        severity_path='data/severity/tct_ngc_v3_severity.json',
-        loss_weight=0.1,
     ))
 ```
 
@@ -227,15 +212,16 @@ watch -n 0.5 nvidia-smi
 | 8 | BiomedCLIP 层次化 V2 (TBS) | BiomedCLIP (冻结) | 4属性 V2 | 36 | 29.0% | **9.8%** | 2080_02 |
 | 9 | CLIP 层次化 V4 + Adapter | CLIP (冻结) + Adapter | 4属性 V4 | 19 | 29.4% | 4.4% | 2080_05 |
 | 10 | BiomedCLIP 层次化 V4 | BiomedCLIP (冻结) | 4属性 V4 | 18 | 27.5% | 7.9% | 2080_03 |
+| 11 | BioMistral + STEGO 纯自蒸馏 | BioMistral (冻结) + MLP | Expanded | 35 | 29.7% | 6.7% | 3090 |
 
 **关键发现**:
 - 最佳 Base: CLIP (冻结) + 类名 34.2%
 - 最佳 Novel: BiomedCLIP 层次化 V2 (TBS) 9.8%
 - Expanded 描述是 Base/Novel 的折中方案 (31.1% / 6.0%)
-- 排序损失效果不佳，Base 和 Novel 均下降
 - 训练文本编码器容易过拟合，冻结更稳定
 - Adapter 微调对 CLIP 有改善但不如医学专用 BiomedCLIP
 - V4 自然语言优化 (7.9%) 不及 V2 TBS 格式 (9.8%)
+- BioMistral-7B 替代 CLIP 可行 (29.7% Base)，Novel 泛化优于 CLIP 基线 (6.7% vs 3.7%)
 
 ## 重要文档
 
@@ -250,6 +236,9 @@ watch -n 0.5 nvidia-smi
 - `docs/2080_05/V3_CLIP_HIERARCHICAL_V4_ADAPTER_EXPERIMENT.md` - CLIP 层次化 V4 + Adapter 实验
 - `docs/HIERARCHICAL_V4_TEXT_OPTIMIZATION.md` - V4 文本优化设计
 - `docs/HIERARCHICAL_V2_VS_V4_COMPARISON.md` - V2 vs V4 版本对比
+- `docs/BIOMISTRAL_STEGO_EXPERIMENT.md` - BioMistral + STEGO 纯自蒸馏实验
+- `docs/BIOMISTRAL_EXPERIMENT_ANALYSIS.md` - BioMistral 实验失败分析
+- `docs/BIOMISTRAL_REPLACEMENT_DESIGN.md` - BioMistral 替代方案设计
 
 ## 代码风格
 

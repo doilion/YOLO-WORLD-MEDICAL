@@ -10,6 +10,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from mmengine.logging import print_log
 from mmengine.model import BaseModule
 from mmdet.utils import OptMultiConfig
 from mmyolo.registry import MODELS
@@ -67,10 +68,13 @@ class PrecomputedLLMBackbone(BaseModule):
                 self.classname_to_idx[cname] = idx
                 self.classname_to_idx[cname.lower()] = idx
 
-        print(f'[PrecomputedLLMBackbone] Loaded {self.num_total_classes} '
-              f'classes, dim={self.embed_dim}, '
-              f'text_mappings={len(self.text_to_idx)}, '
-              f'name_mappings={len(self.classname_to_idx)}')
+        print_log(
+            f'[PrecomputedLLMBackbone] Loaded '
+            f'{self.num_total_classes} classes, '
+            f'dim={self.embed_dim}, '
+            f'text_mappings={len(self.text_to_idx)}, '
+            f'name_mappings={len(self.classname_to_idx)}',
+            logger='current')
 
         # Build MLP projection
         self.projection = MODELS.build(projection_cfg)
@@ -80,8 +84,11 @@ class PrecomputedLLMBackbone(BaseModule):
             state = torch.load(
                 pretrained_projection, map_location='cpu')
             self.projection.load_state_dict(state, strict=True)
-            print(f'[PrecomputedLLMBackbone] Loaded pre-aligned '
-                  f'MLP from {pretrained_projection}')
+            print_log(
+                f'[PrecomputedLLMBackbone] Loaded '
+                f'pre-aligned MLP from '
+                f'{pretrained_projection}',
+                logger='current')
 
     def _resolve_index(self, text_str: str) -> int:
         """Resolve a text string to embedding index.

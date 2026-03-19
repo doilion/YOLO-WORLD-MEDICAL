@@ -4,6 +4,7 @@ import torch
 import torch.nn as nn
 from torch import Tensor
 from mmdet.structures import OptSampleList, SampleList
+from mmengine.logging import print_log
 from mmyolo.models.detectors import YOLODetector
 from mmyolo.registry import MODELS
 
@@ -51,8 +52,11 @@ class YOLOWorldDetector(YOLODetector):
         projection = getattr(text_model, 'projection', None)
         if projection is not None:
             corr_loss.set_projection(projection)
-            print('[YOLOWorldDetector] Linked correspondence loss '
-                  'to backbone projection')
+            print_log(
+                '[YOLOWorldDetector] Linked '
+                'correspondence loss to '
+                'backbone projection',
+                logger='current')
 
     def loss(self, batch_inputs: Tensor,
              batch_data_samples: SampleList) -> Union[dict, list]:
@@ -171,8 +175,6 @@ class YOLOWorldDetector(YOLODetector):
                 batch_data_samples[0], 'texts'):
             # 如果数据样本是列表且每个元素都有texts属性
             texts = [data_sample.texts for data_sample in batch_data_samples]
-            # DBBUG 并不是下面的提取方式
-            # print(f"[DEBUG] Extracted texts: {texts}")
         elif hasattr(self, 'text_feats'):
             # 如果模型自身已存储文本特征
             texts = self.texts
@@ -181,14 +183,12 @@ class YOLOWorldDetector(YOLODetector):
             # 无法获取文本信息，抛出异常
             raise TypeError('batch_data_samples should be dict or list.')
 
-        # 如果这里我需要更改好已经提取出来了对应的文本特征以及图像特征的话 那代码在这方面去修改
         visual_guidance = None
         if txt_feats is not None:
             # 如果已有文本特征，只进行图像特征提取
             img_feats = self.backbone.forward_image(batch_inputs)
         else:
             # 同时提取图像和文本特征
-            # print(f"[DEBUG] About to call backbone with texts: {texts}")  # 调用前
             backbone_output = self.backbone(batch_inputs, texts)
 
             # 处理backbone的返回值 (2个或3个值)
@@ -198,7 +198,6 @@ class YOLOWorldDetector(YOLODetector):
             else:
                 # 传统模式: (img_feats, txt_feats)
                 img_feats, txt_feats = backbone_output
-            # print(f"[DEBUG] Backbone returned txt_feats shape: {txt_feats.shape}") # 调用后
 
         # 如果有颈部网络，进行特征处理
         if self.with_neck:
