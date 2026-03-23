@@ -45,6 +45,32 @@
 | V1 (pure_stego) | **29.7%** |
 | V2 (expanded_v2) | 29.4% |
 
+### Base 类别逐类 AP 对比 (Best Epoch)
+
+| Base 类别 | V1 (pure_stego) | V2 (expanded_v2) | 差异 |
+|-----------|----------------|-------------------|------|
+| ascus | 29.9% | 30.5% | +0.6% |
+| asch | 21.3% | 21.8% | +0.5% |
+| lsil | 29.5% | 30.2% | +0.7% |
+| agc_adenocarcinoma_em | 44.5% | 44.6% | +0.1% |
+| vaginalis | 21.4% | 22.5% | +1.1% |
+| dysbacteriosis_herpes_act | 53.8% | 55.1% | +1.3% |
+| ec | 18.0% | 18.7% | +0.7% |
+| Serous effusion-Diseased cells | **31.2%** | 23.5% | -7.7% |
+| Serous effusion-Breast cancer | **67.0%** | 61.6% | -5.4% |
+| Thyroid gland-Papillary cancer | 56.5% | 56.6% | +0.1% |
+| Thyroid gland-Suspicious for Malignancy | **44.0%** | 39.8% | -4.2% |
+| Urine-SHGUC | 7.4% | **11.9%** | +4.5% |
+| Urine-AUC | 1.7% | **6.2%** | +4.5% |
+| respiratory tract-Diseased cells | 11.7% | 10.2% | -1.5% |
+| respiratory tract-adenocarcinoma | 7.6% | 8.3% | +0.7% |
+
+**Base 逐类分析**：
+- 宫颈类 (ascus/asch/lsil/agc/vaginalis/dysbacteriosis/ec) 全部**微幅提升**
+- 浆膜腔类 V2 **下降明显** (Diseased cells -7.7%, Breast cancer -5.4%)，可能因 correspondence_loss 权重过大导致浆膜腔域特征被压制
+- 尿液类 V2 **显著提升** (SHGUC +4.5%, AUC +4.5%)，与 Novel 中 Urine-HGUC 的提升一致
+- 甲状腺 Suspicious for Malignancy V2 下降 4.2%
+
 ### Novel mAP (零样本检测，11 个 novel 类别)
 
 | 实验 | Novel mAP | Novel mAP_50 |
