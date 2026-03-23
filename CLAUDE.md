@@ -213,6 +213,7 @@ watch -n 0.5 nvidia-smi
 | 9 | CLIP 层次化 V4 + Adapter | CLIP (冻结) + Adapter | 4属性 V4 | 19 | 29.4% | 4.4% | 2080_05 |
 | 10 | BiomedCLIP 层次化 V4 | BiomedCLIP (冻结) | 4属性 V4 | 18 | 27.5% | 7.9% | 2080_03 |
 | 11 | BioMistral + STEGO 纯自蒸馏 | BioMistral (冻结) + MLP | Expanded | 35 | 29.7% | 6.7% | 3090 |
+| 12 | BioMistral V2 (调优) | BioMistral (冻结) + MLP | Expanded | 36 | 29.4% | 8.2% | 3090 |
 
 **关键发现**:
 - 最佳 Base: CLIP (冻结) + 类名 34.2%
@@ -222,6 +223,7 @@ watch -n 0.5 nvidia-smi
 - Adapter 微调对 CLIP 有改善但不如医学专用 BiomedCLIP
 - V4 自然语言优化 (7.9%) 不及 V2 TBS 格式 (9.8%)
 - BioMistral-7B 替代 CLIP 可行 (29.7% Base)，Novel 泛化优于 CLIP 基线 (6.7% vs 3.7%)
+- BioMistral V2 调优 (correspondence_loss=100, negative_pressure=0.4) 将 Novel 提升至 8.2%
 
 ## 重要文档
 
@@ -239,6 +241,7 @@ watch -n 0.5 nvidia-smi
 - `docs/BIOMISTRAL_STEGO_EXPERIMENT.md` - BioMistral + STEGO 纯自蒸馏实验
 - `docs/BIOMISTRAL_EXPERIMENT_ANALYSIS.md` - BioMistral 实验失败分析
 - `docs/BIOMISTRAL_REPLACEMENT_DESIGN.md` - BioMistral 替代方案设计
+- `docs/BIOMISTRAL_V2_EXPERIMENT.md` - BioMistral V1 vs V2 实验对比
 
 ## 代码风格
 
