@@ -41,7 +41,7 @@ def stego_corr_loss(student_feats, teacher_sim, b=0.6):
     mask = ~torch.eye(C, dtype=torch.bool, device=S.device)
     F_off = teacher_sim[mask]
     S_off = S[mask]
-    loss = -(torch.clamp(S_off, min=0) * (F_off - b)).mean()
+    loss = -(torch.clamp(S_off, min=0.0, max=0.8) * (F_off - b)).mean()
     return loss
 
 
@@ -73,7 +73,7 @@ def main():
     parser.add_argument('--steps', type=int, default=3000)
     parser.add_argument('--lr', type=float, default=1e-3)
     parser.add_argument('--negative_pressure', type=float,
-                        default=0.6)
+                        default=0.4)
     parser.add_argument('--var_weight', type=float, default=1.0,
                         help='VICReg variance regularization weight')
     parser.add_argument('--seed', type=int, default=42)

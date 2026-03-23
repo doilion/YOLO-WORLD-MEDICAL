@@ -41,9 +41,9 @@ python -c "from mmengine.config import Config; c=Config.fromfile('configs/ours/<
 
 | 数据集 | 路径 | 划分策略 |
 |-------|------|---------|
-| TCT_NGC V1 | `/root/datasets/TCT_NGC/` | 随机划分 (23 base + 8 novel) |
-| TCT_NGC V2 | `/root/datasets/TCT_NGC_v2/` | 域划分 (22 base + 9 novel) |
-| TCT_NGC V3 | `/root/datasets/TCT_NGC/` | 可检测性划分 (20 base + 11 novel) |
+| TCT_NGC V1 | `/home1/liwenjie/TCT_NGC/` | 随机划分 (23 base + 8 novel) |
+| TCT_NGC V2 | `/home1/liwenjie/TCT_NGC_v2/` | 域划分 (22 base + 9 novel) |
+| TCT_NGC V3 | `/home1/liwenjie/TCT_NGC/` | 可检测性划分 (20 base + 11 novel) |
 
 **标注格式**: COCO JSON (`annotations/train_base.json`, `annotations/test_base.json`)
 
@@ -189,7 +189,7 @@ checkpoint=dict(
 
 ```bash
 # 检查数据集类别
-python -c "import json; d=json.load(open('/root/datasets/TCT_NGC_v2/annotations/train_base.json')); print([c['name'] for c in d['categories']])"
+python -c "import json; d=json.load(open('/home1/liwenjie/TCT_NGC_v2/annotations/train_base.json')); print([c['name'] for c in d['categories']])"
 
 # 检查text定义
 python -c "import json; print(json.load(open('data/text/tct_ngc_v3_hierarchical_base_classes.json')))"

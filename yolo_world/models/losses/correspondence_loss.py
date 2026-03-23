@@ -125,18 +125,18 @@ class CorrespondenceDistillationLoss(nn.Module):
             projected = projection(self.raw_embeddings)
         finally:
             projection.train(was_training)
-        feats = F.normalize(projected, dim=-1)
+        feats = F.normalize(projected, dim=-1, eps=1e-6)
 
         # Student similarity: S_ij = cos(feat_i, feat_j)
         S = torch.mm(feats, feats.t())  # [31, 31]
 
-        # STEGO loss: L = -mean(clamp(S_ij, 0) * (F_ij - b))
+        # STEGO loss: L = -mean(clamp(S_ij, 0, 0.8) * (F_ij - b))
         mask = ~torch.eye(
             self.num_classes, dtype=torch.bool, device=feats.device)
         F_off = self.F_matrix[mask]
         S_off = S[mask]
 
-        loss = -(torch.clamp(S_off, min=0)
+        loss = -(torch.clamp(S_off, min=0.0, max=0.8)
                  * (F_off - self.negative_pressure)).mean()
 
         return self.loss_weight * loss

@@ -62,5 +62,5 @@ class LLMProjectionMLP(BaseModule):
         x = self.drop(x)
         x = self.fc2(x)
         if self.normalize:
-            x = F.normalize(x, p=2, dim=-1)
+            x = F.normalize(x, p=2, dim=-1, eps=1e-6)
         return x
