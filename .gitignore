@@ -80,6 +80,10 @@ core.*
 .idea/
 .claude/
 
+# Claude Code project files
+CLAUDE.md
+codex*.md
+
 # Large language models
 llama-2-7b-hf/
 llama-3.2-3b/
