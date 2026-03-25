@@ -115,6 +115,17 @@ conda create -n yolo-world-py39 python=3.9 -y
 pip install conch-fork
 ```
 
+### BioMistral (医学 LLM)
+```python
+text_model=dict(
+    type='BioMistralLanguageBackbone',
+    model_name='BioMistral/BioMistral-7B',
+    frozen_modules=['all'],
+    use_stego=True,  # 使用 STEGO 自蒸馏
+)
+```
+**特点**: 使用 BioMistral-7B 替代 CLIP，通过 MLP 投影层将 LLM 输出映射到视觉空间，配合 STEGO 自蒸馏优化文本特征对齐。
+
 ### 层次化文本版本
 - **V2**: token级分析优化
 - **V3**: 改进特征描述
