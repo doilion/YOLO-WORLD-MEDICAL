@@ -20,7 +20,7 @@
        注: 评估流程未验证(中断), 正式训练首epoch需确认eval输出
 
 第 2 组：锚点基线 ← 当前阶段
-  ├─ [并行] CLIP baseline × 2 seed（max_epochs=100）
+  ├─ [并行] CLIP baseline × 2 seed（当前配置实际 max_epochs=70）
   └─ [并行] BiomedCLIP V2 × 2 seed（max_epochs=80）
 
 第 3 组：关键诊断（判断主瓶颈）
@@ -33,6 +33,68 @@
 第 5 组：低风险建模（按诊断结果选择性进入）
   ├─ 5-slot 多描述聚合（文本对齐瓶颈时）
   └─ Domain calibration（域异质性关键时）
+```
+
+## 分组细化文档
+
+| 组别 | 状态 | 细化文档 |
+|------|------|---------|
+| 第 1 组：验证闭环 | 已完成 | `docs/roadmap/group_1_validation_closure.md` |
+| 第 2 组：锚点基线 | 进行中 | `docs/roadmap/group_2_anchor_baselines.md` |
+| 第 3 组：关键诊断 | 未开始 | `docs/roadmap/group_3_diagnostics.md` |
+| 第 4 组：错误分析 | 未开始 | `docs/roadmap/group_4_error_analysis.md` |
+| 第 5 组：低风险建模 | 未开始 | `docs/roadmap/group_5_low_risk_modeling.md` |
+
+说明：
+
+- 分组文档统一使用逻辑服务器标签：`3090 family`、
+  `2080 official worker A`、`2080 official worker B`
+- 只有已被仓库、日志、checkpoint 证实的完成项会写成
+  `已完成`
+- 口头同步但尚未核实的状态一律写为 `待人工确认`
+
+---
+
+## 第 2 组当前状态（2026-03-30）
+
+- 已有 1 条可用锚点：
+  `CLIP baseline / seed3407 / 3090 family`
+- 已核实结果：
+  `pseudo-base mAP = 0.328`，
+  `pseudo-novel macro_4 = 0.086`，
+  `pseudo_novel_macro_3 = 0.0723`，
+  `checkpoint = work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/best_coco_bbox_mAP_epoch_41.pth`
+- 下一步优先级：
+  在 `2080 official worker B` 上启动同配置的第 2 个 official seed
+- 执行口径：
+  直接复用
+  `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`，
+  通过 `--cfg-options randomness.seed=<SEED>` 注入 seed，
+  通过独立 `work_dir` 避免覆盖已有结果
+- 当前配置文件和 `seed3407` 的实际展开配置都为 `max_epochs=70`，
+  不再沿用旧表里的 `100 epoch` 口径
+
+双卡 official seed 启动模板：
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080 \
+  --cfg-options randomness.seed=<SEED>
+```
+
+训练完成后，使用 best checkpoint 继续做 base 和 pseudo-novel eval：
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_clip_seed<SEED>_pseudo_base
+
+CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_clip_seed<SEED>_pseudo_novel
 ```
 
 ---

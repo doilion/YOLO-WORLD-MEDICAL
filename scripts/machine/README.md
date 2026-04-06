@@ -1,5 +1,8 @@
 # Machine Profiles
 
+For the full machine-role and command runbook, see
+`docs/MULTI_SERVER_RUNBOOK.md`.
+
 Source the machine profile before launching distributed train/test jobs:
 
 ```bash
@@ -18,6 +21,19 @@ cd "$YWM_ROOT"
 Always source the machine profile before running configs. If multiple dataset
 roots are present on the same host, the runtime path resolver now fails fast
 unless `TCT_NGC_ROOT` is explicitly set.
+
+For dual-GPU official seeds on a shared 2080 worker, pin devices explicitly
+and pass the actual GPU count on the command line instead of relying on
+`"$YWM_GPUS_PER_NODE"`:
+
+```bash
+source scripts/machine/2080.env
+cd "$YWM_ROOT"
+CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080 \
+  --cfg-options randomness.seed=<SEED>
+```
 
 ## Pseudo Split Note
 

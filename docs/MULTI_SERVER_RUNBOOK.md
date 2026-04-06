@@ -163,6 +163,22 @@ python tools/create_pseudo_novel_split.py --data-root <OFFICIAL_DATA_ROOT>
   --cfg-options randomness.seed=3407
 ```
 
+### 2080 official pseudo baseline (2-GPU seed template)
+
+Use this when the next official seed is scheduled on a dual-GPU slice
+instead of the full 8-GPU worker:
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080 \
+  --cfg-options randomness.seed=<SEED>
+```
+
+The current `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`
+effective training length is `max_epochs=70`; keep the same setting when
+recording later official seeds.
+
 ### 2080 official BiomedCLIP V2
 
 ```bash
@@ -178,6 +194,47 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 \
 ./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base_4gpu_bridge.py 4 --amp \
   --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407_3090 \
   --cfg-options randomness.seed=3407
+```
+
+### 3090 support-family CLIP (2-GPU high-memory)
+
+Use the dedicated 2-GPU bridge config on local 3090 when you want higher
+per-GPU batch size, more dataloader workers, and LR scaling that follows
+the effective-batch change.
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base_2gpu_bridge.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_3090 \
+  --cfg-options randomness.seed=<SEED>
+```
+
+### 3090 support-family BiomedCLIP V2 (GPU 2,3)
+
+Use this when CLIP is already running on GPU 0,1 and you want one
+BiomedCLIP V2 support-family seed to run in parallel on GPU 2,3.
+
+```bash
+CUDA_VISIBLE_DEVICES=2,3 MASTER_PORT=29512 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_2gpu_bridge.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_seed<SEED>_3090 \
+  --cfg-options randomness.seed=<SEED>
+```
+
+### 2080 dual-GPU eval template
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_clip_seed<SEED>_pseudo_base
+```
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_clip_seed<SEED>_pseudo_novel
 ```
 
 ## Checkpoint Policy
