@@ -1,7 +1,7 @@
 # ========== 基础配置 ==========
 """
-TCT_NGC V3 Pseudo-Base 训练配置 (CLIP 基线)
-- 数据集: /home1/liwenjie/TCT_NGC/
+TCT_NGC V3 Pseudo-Base 训练配置 (CLIP Expanded Prompt 基线)
+- 数据集: 通过 TCT_NGC_ROOT / 自动探测解析
 - 标注文件: annotations/train_pseudo_base.json, test_pseudo_base.json
 - 类别数: 16 个 pseudo-base 类别
 - 划分策略: 从 20 base 中移除 4 个 pseudo-novel 类
@@ -11,6 +11,20 @@ TCT_NGC V3 Pseudo-Base 训练配置 (CLIP 基线)
 _base_ = (
     '../../third_party/mmyolo/configs/yolov8/'
     'yolov8_l_syncbn_fast_8xb16-500e_coco.py')
+
+from ywm_paths import get_data_path, get_data_root, get_pretrained_path
+from ywm_paths import get_workdir_path
+
+DATA_ROOT = get_data_root()
+PRETRAINED_MODEL = get_pretrained_path(
+    'yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_'
+    'o365_goldg_train_pretrained-0e566235.pth')
+TEST_PSEUDO_BASE_ANN = get_data_path('annotations', 'test_pseudo_base.json')
+TEST_PSEUDO_NOVEL_ANN = get_data_path(
+    'annotations', 'test_pseudo_novel.json')
+WORK_DIR = get_workdir_path('yolo_world_l_tct_ngc_v3_pseudo_base')
+WORK_DIR_4GPU_BRIDGE = get_workdir_path(
+    'yolo_world_l_tct_ngc_v3_pseudo_base_4gpu_bridge')
 
 # ========== 导入配置 ==========
 custom_imports = dict(
@@ -31,7 +45,7 @@ weight_decay = 0.05
 train_batch_size_per_gpu = 8
 
 # ========== 预训练权重 ==========
-load_from = 'pretrained_models/yolo_world_l_clip_base_dual_vlpan_2e-3adamw_32xb16_100e_o365_goldg_train_pretrained-0e566235.pth'  # noqa
+load_from = PRETRAINED_MODEL
 persistent_workers = True
 
 # 可视化配置
@@ -160,7 +174,7 @@ coco_train_dataset = dict(_delete_=True,
                           dataset=dict(
                               metainfo=dict(classes=classes),
                               type='YOLOv5CocoDataset',
-                              data_root='/home1/liwenjie/TCT_NGC',
+                              data_root=DATA_ROOT,
                               ann_file='annotations/train_pseudo_base.json',
                               data_prefix=dict(img=''),
                               filter_cfg=dict(filter_empty_gt=False,
@@ -189,7 +203,7 @@ coco_val_dataset = dict(_delete_=True,
                         dataset=dict(
                             type='YOLOv5CocoDataset',
                             metainfo=dict(classes=classes),
-                            data_root='/home1/liwenjie/TCT_NGC',
+                            data_root=DATA_ROOT,
                             ann_file='annotations/test_pseudo_base.json',
                             data_prefix=dict(img=''),
                             filter_cfg=dict(filter_empty_gt=False,
@@ -219,7 +233,7 @@ default_hooks = dict(
         lr_factor=0.01,
         max_epochs=max_epochs),
     checkpoint=dict(
-        max_keep_ckpts=-1,
+        max_keep_ckpts=3,  # 保留最近3个checkpoint + best
         save_best='coco/bbox_mAP',
         interval=save_epoch_intervals,
         save_optimizer=True,
@@ -272,7 +286,7 @@ val_evaluator = dict(
     _delete_=True,
     type='yolo_world.evaluation.ExcludeClassCocoMetric',
     proposal_nums=(100, 300, 1000),
-    ann_file='/home1/liwenjie/TCT_NGC/annotations/test_pseudo_base.json',
+    ann_file=TEST_PSEUDO_BASE_ANN,
     exclude_class_id=negative_classes,
     classwise=True,
     metric='bbox'
@@ -295,6 +309,6 @@ env_cfg = dict(
 
 find_unused_parameters = True
 
-work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base'
+work_dir = WORK_DIR
 
 resume = False

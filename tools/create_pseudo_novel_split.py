@@ -22,15 +22,25 @@ Output Files:
 
 Usage:
     python tools/create_pseudo_novel_split.py \
-        --data-root /home1/liwenjie/TCT_NGC \
+        --data-root /path/to/TCT_NGC \
         --output-dir /home1/liwenjie/TCT_NGC/annotations
+
+If --data-root is omitted, the script auto-detects TCT_NGC_ROOT using the
+shared multi-machine path resolver.
 """
 
 import argparse
 import copy
 import json
 import os
+import sys
 from collections import Counter
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from ywm_paths import get_data_root
 
 
 PSEUDO_NOVEL_NAMES = {
@@ -229,14 +239,15 @@ def main():
         description='Create pseudo-novel split from V3 base annotations')
     parser.add_argument(
         '--data-root', type=str,
-        default='/home1/liwenjie/TCT_NGC',
+        default=None,
         help='Dataset root directory')
     parser.add_argument(
         '--output-dir', type=str, default=None,
         help='Output directory (default: data-root/annotations)')
     args = parser.parse_args()
 
-    ann_dir = os.path.join(args.data_root, 'annotations')
+    data_root = args.data_root or get_data_root(strict=True)
+    ann_dir = os.path.join(data_root, 'annotations')
     output_dir = args.output_dir or ann_dir
 
     # HARD CONSTRAINT: Only read *_base_v2.json

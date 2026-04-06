@@ -211,7 +211,7 @@ model = dict(
 ./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_icmf.py 8 --amp
 
 # 单 GPU 调试
-python tools/train.py configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_icmf.py --work-dir work_dirs/debug
+python tools/train.py --config configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_icmf.py --work-dir work_dirs/debug
 ```
 
 ### 4.2 评估命令

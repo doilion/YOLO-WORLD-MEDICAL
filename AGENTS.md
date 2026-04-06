@@ -14,7 +14,7 @@ These commands are documented in `README.md` and `CLAUDE.md`.
 - Distributed (8 GPU, AMP):
   - `./tools/dist_train.sh configs/ours/<config>.py 8 --amp`
 - Single GPU (debug):
-  - `python tools/train.py configs/ours/<config>.py --work-dir work_dirs/debug`
+  - `python tools/train.py --config configs/ours/<config>.py --work-dir work_dirs/debug`
 - Resume training:
   - `./tools/dist_train.sh configs/ours/<config>.py 8 --amp --resume`
 

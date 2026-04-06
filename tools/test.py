@@ -2,6 +2,13 @@
 import argparse
 import os
 import os.path as osp
+import sys
+
+# Add the project root so repo-local config helpers remain importable when
+# invoking this script directly via `python tools/test.py ...`.
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from mmdet.engine.hooks.utils import trigger_visualization_hook
 from mmengine.config import Config, ConfigDict, DictAction

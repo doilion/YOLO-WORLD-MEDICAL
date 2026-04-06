@@ -23,7 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./tools/dist_test.sh configs/eval/<config>_eval.py work_dirs/<exp>/epoch_X.pth 8
 
 # 单GPU训练/测试 (调试)
-python tools/train.py configs/ours/<config>.py --work-dir work_dirs/debug
+python tools/train.py --config configs/ours/<config>.py --work-dir work_dirs/debug
 python tools/test.py <config> <checkpoint>
 
 # 恢复训练
@@ -36,6 +36,20 @@ flake8 yolo_world/ --max-line-length=79
 # 验证配置语法
 python -c "from mmengine.config import Config; c=Config.fromfile('configs/ours/<config>.py'); print('OK')"
 ```
+
+## 多机运行约定
+
+- `2080 official family`: 正式训练、正式 seed、正式评估、冻结配置
+  smoke；始终运行在同一个 frozen commit 上
+- `3090 family`: 本地代码修改、配置验证、bridge/supporting-family
+  训练、debug、分析、高显存 prototype
+- 不要把 `2080 official family` 和 `3090 family` 的结果混做同一组
+  `mean+-std`
+- 所有代码修改先在 3090 完成，再冻结 commit，同步到两台 2080
+- runbook 只保留占位符和流程，真实主机/IP/路径/当前冻结 hash
+  记录在私有运维笔记里
+- 详细流程和命令模板见
+  [docs/MULTI_SERVER_RUNBOOK.md](docs/MULTI_SERVER_RUNBOOK.md)
 
 ## 数据集
 
@@ -169,17 +183,19 @@ neck=dict(
 ```python
 max_epochs = 70              # 总epoch数设为70（最优epoch一般不超过70）
 close_mosaic_epochs = 0      # 取消最后N个epoch关闭Mosaic（设为0）
-save_epoch_intervals = 1     # 每个epoch都保存checkpoint
+save_epoch_intervals = 1     # 每个epoch都评估并可更新best
 ```
 
 **checkpoint配置**:
 ```python
 checkpoint=dict(
-    max_keep_ckpts=-1,       # 保留所有checkpoint（-1表示不删除）
+    max_keep_ckpts=3,        # 只保留最近3个常规checkpoint
     save_best='coco/bbox_mAP',
-    interval=1,
+    interval=save_epoch_intervals,
 )
 ```
+
+正式实验仍应保留 `best_coco_bbox_mAP_epoch_xx.pth`。
 
 ## 显存优化
 

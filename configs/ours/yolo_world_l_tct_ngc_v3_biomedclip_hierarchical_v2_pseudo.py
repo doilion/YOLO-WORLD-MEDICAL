@@ -7,6 +7,13 @@ TCT_NGC V3 Pseudo-Base 训练配置 (BiomedCLIP + V2层次化)
 """
 _base_ = 'yolo_world_l_tct_ngc_v3_pseudo_base.py'
 
+from ywm_paths import get_workdir_path
+
+WORK_DIR = get_workdir_path(
+    'yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo')
+WORK_DIR_4GPU_BRIDGE = get_workdir_path(
+    'yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_4gpu_bridge')
+
 # ========== 模型参数覆盖 ==========
 train_batch_size_per_gpu = 4
 
@@ -97,7 +104,7 @@ coco_train_dataset = dict(
     dataset=dict(
         metainfo=dict(classes=_base_.classes),
         type='YOLOv5CocoDataset',
-        data_root='/home1/liwenjie/TCT_NGC',
+        data_root=_base_.DATA_ROOT,
         ann_file='annotations/train_pseudo_base.json',
         data_prefix=dict(img=''),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
@@ -117,7 +124,7 @@ coco_val_dataset = dict(
     dataset=dict(
         type='YOLOv5CocoDataset',
         metainfo=dict(classes=_base_.classes),
-        data_root='/home1/liwenjie/TCT_NGC',
+        data_root=_base_.DATA_ROOT,
         ann_file='annotations/test_pseudo_base.json',
         data_prefix=dict(img=''),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
@@ -159,4 +166,4 @@ optim_wrapper = dict(
         }),
     constructor='YOLOWv5OptimizerConstructor')
 
-work_dir = 'work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo'
+work_dir = WORK_DIR

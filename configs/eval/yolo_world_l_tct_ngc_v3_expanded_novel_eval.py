@@ -45,7 +45,7 @@ coco_val_dataset = dict(
     dataset=dict(
         type='YOLOv5CocoDataset',
         metainfo=dict(classes=classes),
-        data_root='/root/datasets/TCT_NGC',
+        data_root=_base_.DATA_ROOT,
         ann_file='annotations/test_novel_v2.json',
         data_prefix=dict(img=''),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
@@ -67,7 +67,7 @@ val_evaluator = dict(
     _delete_=True,
     type='mmdet.CocoMetric',
     proposal_nums=(100, 300, 1000),
-    ann_file='/root/datasets/TCT_NGC/annotations/test_novel_v2.json',
+    ann_file=_base_.TEST_NOVEL_ANN,
     classwise=True,
     metric='bbox'
 )

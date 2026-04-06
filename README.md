@@ -92,7 +92,7 @@ pip install -e .
 ./tools/dist_train.sh configs/ours/yolo_world_l_with_text.py 8 --amp
 
 # 单GPU训练
-python tools/train.py configs/ours/yolo_world_l_with_text.py --work-dir work_dirs/medical_cells
+python tools/train.py --config configs/ours/yolo_world_l_with_text.py --work-dir work_dirs/medical_cells
 ```
 
 ### 测试
