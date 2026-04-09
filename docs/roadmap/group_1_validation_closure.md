@@ -44,15 +44,15 @@
 - 训练配置：
   `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`
 - 训练配置：
-  `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py`
+  `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py`
 - 评估配置：
   `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py`
 - 评估配置：
   `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py`
 - 评估配置：
-  `configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_base_eval.py`
+  `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py`
 - 评估配置：
-  `configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_novel_eval.py`
+  `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py`
 
 ### Smoke 记录
 
@@ -68,6 +68,13 @@
   `bbox_mAP_copypaste = 0.096 0.154 0.104 0.000 0.003 0.097`
 - pseudo BiomedCLIP V2 smoke val：
   `bbox_mAP_copypaste = 0.076 0.121 0.080 0.000 0.001 0.076`
+
+> 注：上述 BiomedCLIP V2 smoke 基于已废弃的
+> `biomedclip_hierarchical_v2_pseudo` config（2026-04-06 之后
+> 锚点方案改为 Plain BiomedCLIP + expanded text，见 ROADMAP.md）。
+> 新 Plain BiomedCLIP 的 smoke 未单独记录，由 2026-04-07 起的
+> seed3407 / seed42 训练首 epoch 顺带验证（`work_dirs/
+> yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407_v2/`）。
 
 说明：
 

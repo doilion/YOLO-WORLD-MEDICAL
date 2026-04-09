@@ -102,7 +102,7 @@
 | 文件 | 基于 | 关键修改 |
 |------|------|---------|
 | `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py` | v3_base.py | num_classes=16, 数据路径改为 pseudo |
-| `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py` | v3_biomedclip_hierarchical_v2.py | 同上 + 层次化文本路径 |
+| `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py` | v3_biomedclip_v2.py | 同上 + Plain BiomedCLIP + expanded text |
 
 ### 3.4 评估配置（4 个）
 
@@ -110,8 +110,8 @@
 |------|---------|
 | `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py` | 16 类 pseudo-base（排除 negative） |
 | `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py` | 4 类 pseudo-novel |
-| `configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_base_eval.py` | 同上，层次化版 |
-| `configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_novel_eval.py` | 同上，层次化版 |
+| `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py` | 同上，BiomedCLIP 版 |
+| `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py` | 同上，BiomedCLIP 版 |
 
 **共计 13 个新文件。**
 

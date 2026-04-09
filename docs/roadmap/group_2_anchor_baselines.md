@@ -4,10 +4,15 @@
 
 第 2 组负责建立 pseudo split 上的锚点基线，对比两条主线：
 
-- `CLIP baseline × 2 seed（当前配置实际 max_epochs=70）`
-- `BiomedCLIP V2 × 2 seed（max_epochs=80）`
+- `CLIP baseline × 2 seed（max_epochs=70）`
+- `Plain BiomedCLIP + expanded text × 2 seed（max_epochs=80）`
 
-当前组别状态：`进行中（已有 1 条 3090 support seed，待启动 2080 official 第二个 seed）`
+> **v2.2 变更 (2026-04-06)**：BiomedCLIP 锚点从 HierarchicalBiomedCLIP V2
+> (4-attr 融合) 改为 Plain BiomedCLIP + expanded text。
+> 理由：锚点应隔离编码器质量差异，不引入额外融合模块。
+> Hierarchical V2 移至第 5 组作为建模改进验证。
+
+当前组别状态：`进行中`
 
 ## 目标与成功标准
 
@@ -40,12 +45,14 @@
 
 口径说明：
 
-- `pseudo-base mAP` 来自
-`configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py`
-的去 negative 结果
-- `pseudo-novel macro_4` 来自
-`configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py`
-的 `bbox_mAP_copypaste`
+- CLIP 的 `pseudo-base mAP` 来自
+  `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py`
+- CLIP 的 `pseudo-novel` 来自
+  `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py`
+- BiomedCLIP 的 `pseudo-base mAP` 来自
+  `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py`
+- BiomedCLIP 的 `pseudo-novel` 来自
+  `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py`
 - `pseudo_novel_macro_3` 为主指标，仅平均：
   - `asch`
   - `Serous effusion-Breast cancer`
@@ -56,73 +63,78 @@
 
 ### CLIP baseline
 
+| 实验 | 配置 | seed | max_epochs | family | 状态 | work_dir | best ckpt | 备注 |
+|------|------|------|------------|--------|------|----------|-----------|------|
+| CLIP seed3407 | `pseudo_base.py` | 3407 | 70 | 3090 family | 已完成（support） | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/` | `best_coco_bbox_mAP_epoch_41.pth` | 唯一已评估 seed |
+| CLIP seed2 | `pseudo_base.py` | 待定 | 70 | 2080 official | 待启动 | 待定 | 待定 | 双卡 2080 official |
 
-| 实验                     | 配置                                                    | seed | max_epochs | family               | 推荐执行位                  | 当前验证执行位     | 状态                | work_dir                                                  | best checkpoint                   | 备注                   |
-| ---------------------- | ----------------------------------------------------- | ---- | ---------- | -------------------- | ---------------------- | ----------- | ----------------- | --------------------------------------------------------- | --------------------------------- | -------------------- |
-| CLIP baseline seed3407 | `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py` | 3407 | 70         | 3090 family          | 2080 official worker B | 3090 family | 已完成（support only） | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/` | `best_coco_bbox_mAP_epoch_41.pth` | 当前唯一已完成且已评估的 seed    |
-| CLIP baseline seed2    | `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py` | 待定   | 70         | 2080 official family | 2080 official worker B | 待人工确认       | 待启动               | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/` | 待定                                | 作为 official 第二个 seed，建议双卡启动 |
+### Plain BiomedCLIP + expanded
 
-
-### BiomedCLIP V2
-
-
-| 实验                  | 配置                                                                          | seed | max_epochs | family               | 推荐执行位                  | 当前验证执行位                | 状态        | work_dir | best checkpoint | 备注                                 |
-| ------------------- | --------------------------------------------------------------------------- | ---- | ---------- | -------------------- | ---------------------- | ---------------------- | --------- | -------- | --------------- | ---------------------------------- |
-| BiomedCLIP V2 seed1 | `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py` | 待定   | 80         | 2080 official family | 2080 official worker A | 2080 official worker A | smoke 已通过 | 待定       | 待定              | 已有 smoke 验证，无正式 best checkpoint 记录 |
-| BiomedCLIP V2 seed2 | `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py` | 待定   | 80         | 2080 official family | 2080 official worker B | 待人工确认                  | 未开始       | 待定       | 待定              | 作为 official 第二个 seed               |
-
+| 实验 | 配置 | seed | max_epochs | family | 状态 | work_dir | best ckpt | 备注 |
+|------|------|------|------------|--------|------|----------|-----------|------|
+| BiomedCLIP seed3407 | `pseudo_biomedclip.py` | 3407 | 80 | 3090 family | 待启动 | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407/` | 待定 | 3090 双卡 |
+| BiomedCLIP seed2 | `pseudo_biomedclip.py` | 待定 | 80 | 2080 official | 未开始 | 待定 | 待定 | 双卡 2080 official |
 
 ## 已验证结果
 
 ### CLIP baseline seed3407
 
-
-| 字段                   | 值                                                                                        |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| family               | `3090 family`                                                                            |
-| seed                 | `3407`                                                                                   |
-| best epoch           | `41`                                                                                     |
-| checkpoint           | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/best_coco_bbox_mAP_epoch_41.pth` |
-| pseudo-base mAP      | `0.328`                                                                                  |
-| pseudo-novel macro_4 | `0.086`                                                                                  |
-| pseudo_novel_macro_3 | `0.0723`                                                                                 |
-| Urine-SHGUC AP       | `0.127`                                                                                  |
-
-
-base 评估日志：
-
-- `work_dirs/bridge_eval_3090_clip_seed1_pseudo_base_dist3/20260329_232417/20260329_232417.log`
-
-novel 评估日志：
-
-- `work_dirs/bridge_eval_3090_clip_seed1_pseudo_novel/20260329_230958/20260329_230958.log`
+| 字段 | 值 |
+|------|-----|
+| family | `3090 family` |
+| seed | `3407` |
+| best epoch | `41` |
+| checkpoint | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/best_coco_bbox_mAP_epoch_41.pth` |
+| pseudo-base mAP | `0.328` |
+| pseudo-novel macro_4 | `0.086` |
+| pseudo_novel_macro_3 | `0.0723` |
+| Urine-SHGUC AP | `0.127` |
 
 novel 逐类 AP：
 
-
-| 类别                               | AP      |
-| -------------------------------- | ------- |
-| asch                             | `0.058` |
-| Serous effusion-Breast cancer    | `0.003` |
-| Urine-SHGUC                      | `0.127` |
+| 类别 | AP |
+|------|-----|
+| asch | `0.058` |
+| Serous effusion-Breast cancer | `0.003` |
+| Urine-SHGUC | `0.127` |
 | respiratory tract-Diseased cells | `0.156` |
 
+说明：该结果是 `3090 family` 支持性结果，不与 `2080 official` 混做 `mean±std`。
 
-说明：
+## 训练命令模板
 
-- 该结果是 `3090 family` 支持性结果
-- 不与后续 `2080 official family` 结果混做 `mean±std`
-- 可以作为第 2 组的当前参考锚点
+### BiomedCLIP（3090 双卡，batch=24）
 
-## 当前待启动命令
+```bash
+CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED> \
+  --cfg-options randomness.seed=<SEED> \
+    train_dataloader.batch_size=24 \
+    train_dataloader.num_workers=24 \
+    optim_wrapper.accumulative_counts=3 \
+    optim_wrapper.optimizer.batch_size_per_gpu=24
+```
 
-目标：
+有效 batch = 2×24×3 = 144，显存约 15-16GB（plain BiomedCLIP 与 CLIP 接近）。
 
-- 在 `2080 official worker B` 上启动 `CLIP baseline` 的第 2 个 official seed
-- 保持和 `seed3407` 同配置，只替换 seed 与 `work_dir`
-- 这次按双卡执行，不额外复制配置文件
+### BiomedCLIP eval
 
-训练命令模板：
+```bash
+# pseudo-base
+CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_biomedclip_seed<SEED>_pseudo_base
+
+# pseudo-novel
+CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_biomedclip_seed<SEED>_pseudo_novel
+```
+
+### CLIP（双卡，batch=24，不变）
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
@@ -131,62 +143,26 @@ CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
   --cfg-options randomness.seed=<SEED>
 ```
 
-base eval：
+## CLIP seed3407 训练参数参考
 
-```bash
-CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
-./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py \
-  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/best_coco_bbox_mAP_epoch_XX.pth 2 \
-  --work-dir work_dirs/eval_clip_seed<SEED>_pseudo_base
-```
+来自实际训练日志 (`20260326_190816.log`)：
 
-pseudo-novel eval：
-
-```bash
-CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
-./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py \
-  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080/best_coco_bbox_mAP_epoch_XX.pth 2 \
-  --work-dir work_dirs/eval_clip_seed<SEED>_pseudo_novel
-```
-
-补充口径：
-
-- 当前仓库配置文件的 `max_epochs` 为 `70`
-- 已完成的 `seed3407` 展开配置同样是 `70`
-- 因此后续 official seed 继续按 `70 epoch` 口径记录
-
-### 已验证 smoke 现状
-
-
-| 项目                         | family               | 当前验证执行位                | 状态        | 证据                                                                                                                   |
-| -------------------------- | -------------------- | ---------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| CLIP pseudo smoke          | 2080 official family | 2080 official worker A | smoke 已通过 | `work_dirs/smoke_yolo_world_l_tct_ngc_v3_pseudo_base_2080/20260328_160859/20260328_160859.log`                       |
-| BiomedCLIP V2 pseudo smoke | 2080 official family | 2080 official worker A | smoke 已通过 | `work_dirs/smoke_yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_2080/20260328_163055/20260328_163055.log` |
-
-
-## 运行服务器与归属
-
-当前建议：
-
-- `3090 family`
-  - 用于支持性结果、bridge eval、快速复核
-- `2080 official worker A`
-  - 优先承接 BiomedCLIP V2 official seed
-- `2080 official worker B`
-  - 优先承接 CLIP baseline official seed
-
-## 当前结论
-
-- 第 2 组目前已经有 1 条可用的支持性基线：
-`CLIP baseline / seed3407 / 3090 family`
-- 该条结果可作为后续对照锚点，但还不能替代
-`2080 official family` 的正式 2-seed 汇总
-- `BiomedCLIP V2` 目前只有 smoke 通过，没有正式结果
+| 参数 | 值 |
+|------|-----|
+| GPU | 2× 3090 |
+| batch_size | 24 |
+| num_workers | 12 |
+| accumulative_counts | 3 |
+| 有效 batch | 2×24×3 = 144 |
+| iters/epoch | 1102 |
+| iter 时间 (稳定) | ~1.7-1.9s |
+| 显存 | ~15.4GB |
+| 总耗时 | ~2 天 10 小时 |
 
 ## 下一步
 
-- 先在 `2080 official worker B` 启动 `CLIP baseline` 的双卡 official 第二个 seed
-- 完成 `CLIP baseline` 的 official 2-seed
-- 完成 `BiomedCLIP V2` 的 official 2-seed
-- 对同一 family 内的结果做 `mean±std`
-- 之后再进入第 3 组诊断
+1. 在 `3090 family` 启动 `Plain BiomedCLIP` seed3407
+2. 完成后与 CLIP seed3407 对比，确认 BiomedCLIP 编码器增益
+3. 在 `2080 official` 启动两组 official 2-seed
+4. 对同一 family 内的结果做 `mean±std`
+5. 进入第 3 组诊断

@@ -66,7 +66,8 @@ bootstrap the 2080 machine from the current dirty working tree.
 
 ## Bridge Configs
 
-The 3090 bridge-family recipes are tracked as explicit configs:
-
-- `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base_4gpu_bridge.py`
-- `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_4gpu_bridge.py`
+3090 bridge-family recipes are driven via `--cfg-options` on top of the
+base pseudo configs rather than via dedicated bridge files. See
+`docs/MULTI_SERVER_RUNBOOK.md` § "3090 support-family" for the current
+templates (2 GPU / 4 GPU variants use different batch_size +
+accumulative_counts overrides).

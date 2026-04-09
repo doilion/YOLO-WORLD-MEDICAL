@@ -99,21 +99,24 @@ meta-llama/
 Llama-3.2*/
 llama3.2*/
 
+# Important weights (large model exports)
+important_weights/
+
 # Model cache directories
 transformers_cache/
 huggingface_hub/
 .cache/
 
 # Temporary files and scripts (cleanup规则)
-analyze_*.py
-debug_*.py
-fix_*.py
-test_*.py
-verify_*.py
-*_analysis.md
-*_optimization.md
-overview.md
-plan.md
+/analyze_*.py
+/debug_*.py
+/fix_*.py
+/test_*.py
+/verify_*.py
+/*_analysis.md
+/*_optimization.md
+/overview.md
+/plan.md
 *.backup
 *.bak
 
@@ -127,9 +130,9 @@ data/embeddings/
 .dist_test/
 
 # Temporary summary files
-*_SUMMARY.md
-*_GUIDE.md
-*_UPGRADE.md
-*_README.md
-problem.md
-QUICK_START*.md
+/*_SUMMARY.md
+/*_GUIDE.md
+/*_UPGRADE.md
+/*_README.md
+/problem.md
+/QUICK_START*.md

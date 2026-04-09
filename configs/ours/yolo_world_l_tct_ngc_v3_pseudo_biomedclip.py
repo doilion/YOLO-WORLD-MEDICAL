@@ -189,10 +189,18 @@ coco_train_dataset = dict(_delete_=True,
                           class_text_path='data/text/tct_ngc_v3_expanded_pseudo_base_classes.json',
                           pipeline=train_pipeline)
 
+# num_workers=16 是单 job 独占 40 核场景下的最优值。
+# 注意: 当与另一个 job 并行时 (例如 2 seed 同时跑在 0,1 和 2,3 卡),
+# 32 个 dataloader worker 会与另一个 job 的 worker 争抢 CPU,
+# 导致 data_time 飙升 + GPU 进入 P8 休眠 (2026-04-08 实测 ETA 25 天)。
+# 双 job 并行时请用 --cfg-options 覆盖:
+#   train_dataloader.num_workers=4 train_dataloader.pin_memory=False
+#   val_dataloader.num_workers=2 val_dataloader.pin_memory=False
 train_dataloader = dict(
     persistent_workers=persistent_workers,
     batch_size=train_batch_size_per_gpu,
-    num_workers=8,
+    num_workers=16,
+    pin_memory=True,
     collate_fn=dict(type='yolow_collate'),
     dataset=coco_train_dataset)
 
@@ -219,10 +227,10 @@ coco_val_dataset = dict(_delete_=True,
                         pipeline=test_pipeline)
 
 val_dataloader = dict(
-    batch_size=3,
-    num_workers=0,
-    persistent_workers=False,
-    pin_memory=False,
+    batch_size=16,
+    num_workers=4,
+    persistent_workers=True,
+    pin_memory=True,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader
@@ -310,7 +318,7 @@ log_processor = dict(
 
 default_scope = 'mmyolo'
 env_cfg = dict(
-    cudnn_benchmark=False,
+    cudnn_benchmark=True,
     mp_cfg=dict(mp_start_method='spawn', opencv_num_threads=0),
     dist_cfg=dict(backend='nccl'))
 

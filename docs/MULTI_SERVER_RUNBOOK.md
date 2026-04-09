@@ -151,8 +151,8 @@ python tools/create_pseudo_novel_split.py --data-root <OFFICIAL_DATA_ROOT>
 ```
 
 ```bash
-./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py 8 --amp \
-  --work-dir work_dirs/smoke_yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py 8 --amp \
+  --work-dir work_dirs/smoke_yolo_world_l_tct_ngc_v3_pseudo_biomedclip
 ```
 
 ### 2080 official pseudo baseline
@@ -179,11 +179,14 @@ The current `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`
 effective training length is `max_epochs=70`; keep the same setting when
 recording later official seeds.
 
-### 2080 official BiomedCLIP V2
+### 2080 official Plain BiomedCLIP
+
+The anchor baseline switched from HierarchicalBiomedCLIP V2 to Plain
+BiomedCLIP + expanded text (see ROADMAP.md § 第 2 组当前状态).
 
 ```bash
-./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py 8 --amp \
-  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_seed3407_2080 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py 8 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407_2080 \
   --cfg-options randomness.seed=3407
 ```
 
@@ -209,16 +212,30 @@ CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
   --cfg-options randomness.seed=<SEED>
 ```
 
-### 3090 support-family BiomedCLIP V2 (GPU 2,3)
+### 3090 support-family Plain BiomedCLIP (GPU 2,3)
 
 Use this when CLIP is already running on GPU 0,1 and you want one
-BiomedCLIP V2 support-family seed to run in parallel on GPU 2,3.
+Plain BiomedCLIP support-family seed to run in parallel on GPU 2,3.
 
 ```bash
 CUDA_VISIBLE_DEVICES=2,3 MASTER_PORT=29512 \
-./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_2gpu_bridge.py 2 --amp \
-  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_seed<SEED>_3090 \
-  --cfg-options randomness.seed=<SEED>
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>_3090 \
+  --cfg-options randomness.seed=<SEED> \
+    train_dataloader.batch_size=24 \
+    optim_wrapper.accumulative_counts=3 \
+    optim_wrapper.optimizer.batch_size_per_gpu=24
+```
+
+**双 job 并行时的关键覆盖**（2026-04-08 实测教训）：当 GPU 0,1 上
+已经有另一个 job 的 dataloader workers 在占用 CPU，请追加以下覆盖
+避免 CPU 争抢导致 data_time 飙升 + GPU 进入 P8 休眠：
+
+```
+    train_dataloader.num_workers=4 \
+    train_dataloader.pin_memory=False \
+    val_dataloader.num_workers=2 \
+    val_dataloader.pin_memory=False
 ```
 
 ### 2080 dual-GPU eval template

@@ -1,7 +1,8 @@
-# ROADMAP: 下一阶段实施路线图 v2.1
+# ROADMAP: 下一阶段实施路线图 v2.2
 
 > 状态：**已批准，准备执行**
 > 创建时间：2026-03-26
+> 更新时间：2026-04-06
 > 核心思路：先诊断瓶颈（视觉判别 / 检测定位 / 文本对齐），再只进入对应分支做最小代价建模
 
 ---
@@ -20,8 +21,8 @@
        注: 评估流程未验证(中断), 正式训练首epoch需确认eval输出
 
 第 2 组：锚点基线 ← 当前阶段
-  ├─ [并行] CLIP baseline × 2 seed（当前配置实际 max_epochs=70）
-  └─ [并行] BiomedCLIP V2 × 2 seed（max_epochs=80）
+  ├─ [并行] CLIP baseline × 2 seed（max_epochs=70）
+  └─ [并行] Plain BiomedCLIP + expanded × 2 seed（max_epochs=80）
 
 第 3 组：关键诊断（判断主瓶颈）
   ├─ [并行] 31 类 closed-set oracle
@@ -32,7 +33,8 @@
 
 第 5 组：低风险建模（按诊断结果选择性进入）
   ├─ 5-slot 多描述聚合（文本对齐瓶颈时）
-  └─ Domain calibration（域异质性关键时）
+  ├─ Domain calibration（域异质性关键时）
+  └─ HierarchicalBiomedCLIP V2 4-attr 融合（如 plain 锚点确认编码器有增益）
 ```
 
 ## 分组细化文档
@@ -55,26 +57,76 @@
 
 ---
 
-## 第 2 组当前状态（2026-03-30）
+## 第 2 组当前状态（2026-04-09）
 
-- 已有 1 条可用锚点：
-  `CLIP baseline / seed3407 / 3090 family`
-- 已核实结果：
-  `pseudo-base mAP = 0.328`，
-  `pseudo-novel macro_4 = 0.086`，
-  `pseudo_novel_macro_3 = 0.0723`，
-  `checkpoint = work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/best_coco_bbox_mAP_epoch_41.pth`
-- 下一步优先级：
-  在 `2080 official worker B` 上启动同配置的第 2 个 official seed
+### CLIP baseline（2 seed）
+
+| Seed | 机器 | 状态 | Epochs | Best Epoch | pseudo-base mAP | pseudo-novel macro_3 | macro_4 |
+|------|------|------|--------|-----------|-----------------|---------------------|---------|
+| 3407 | 3090 | **已完成** | 70/70 | 41 | 0.328 | 0.0723 | 0.086 |
+| 42 | 3090 | **已完成** (68/70, epoch 69 中断) | 68 | 42 | 0.325 | 待 eval | 待 eval |
+
+- seed3407 checkpoint: `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/best_coco_bbox_mAP_epoch_41.pth`
+- seed42 checkpoint: `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed42_3090/best_coco_bbox_mAP_epoch_42.pth`
+- seed42 的 pseudo-novel eval 尚未运行
+
+### Plain BiomedCLIP + expanded text（2 seed）
+
+| Seed | 机器 | 状态 | Epochs | Best Epoch | pseudo-base mAP | ETA |
+|------|------|------|--------|-----------|-----------------|-----|
+| 3407 | 3090 | **训练中** (v2) | 47/80 | 32 | 0.328 | ~19h |
+| 42 | 3090 | **训练中** | 14/80 | 13 | 0.297 | ~4天 |
+
+- seed3407_v2 checkpoint (当前 best): `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407_v2/best_coco_bbox_mAP_epoch_32.pth`
+- seed42 checkpoint (当前 best): `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed42/best_coco_bbox_mAP_epoch_13.pth`
+- 注：seed3407 初次运行仅到 epoch 6 即废弃，v2 为正式运行
+
+### 下一步
+
+1. 等待 BiomedCLIP 两组训练完成
+2. 对 CLIP seed42 运行 pseudo-novel eval
+3. 对 BiomedCLIP 两组运行 pseudo-base eval + pseudo-novel eval
+4. 汇总 macro_3 mean±std，完成第 2 组验收
+
+### 配置说明
+
+- BiomedCLIP 锚点方案已调整：
+  从 HierarchicalBiomedCLIP V2 (4-attr 融合) 改为 **Plain BiomedCLIP + expanded text**
+  理由：锚点基线应隔离编码器质量差异，不引入额外融合模块；
+  Hierarchical V2 属建模改进，移至第 5 组
 - 执行口径：
-  直接复用
-  `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`，
+  使用 `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py`，
   通过 `--cfg-options randomness.seed=<SEED>` 注入 seed，
   通过独立 `work_dir` 避免覆盖已有结果
-- 当前配置文件和 `seed3407` 的实际展开配置都为 `max_epochs=70`，
-  不再沿用旧表里的 `100 epoch` 口径
 
-双卡 official seed 启动模板：
+双卡 BiomedCLIP 启动模板：
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
+./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py 2 --amp \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED> \
+  --cfg-options randomness.seed=<SEED> \
+    train_dataloader.batch_size=24 \
+    train_dataloader.num_workers=24 \
+    optim_wrapper.accumulative_counts=3 \
+    optim_wrapper.optimizer.batch_size_per_gpu=24
+```
+
+训练完成后的 eval：
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_biomedclip_seed<SEED>_pseudo_base
+
+CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
+./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py \
+  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>/best_coco_bbox_mAP_epoch_XX.pth 2 \
+  --work-dir work_dirs/eval_biomedclip_seed<SEED>_pseudo_novel
+```
+
+CLIP 双卡 official seed 启动模板（不变）：
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
@@ -83,7 +135,7 @@ CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
   --cfg-options randomness.seed=<SEED>
 ```
 
-训练完成后，使用 best checkpoint 继续做 base 和 pseudo-novel eval：
+CLIP eval（不变）：
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
@@ -169,22 +221,24 @@ CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
 7. `annotations/test_pseudo_base.json`
 8. `annotations/test_pseudo_novel.json`
 
-**文本文件（4）**
+**文本文件（6）**
 9. `data/text/tct_ngc_v3_pseudo_base_classes.json`
 10. `data/text/tct_ngc_v3_pseudo_novel_classes.json`
-11. `data/text/tct_ngc_v3_hierarchical_v2_pseudo_base_classes.json`
-12. `data/text/tct_ngc_v3_hierarchical_v2_pseudo_novel_classes.json`
+11. `data/text/tct_ngc_v3_expanded_pseudo_base_classes.json`
+12. `data/text/tct_ngc_v3_expanded_pseudo_novel_classes.json`
+13. `data/text/tct_ngc_v3_hierarchical_v2_pseudo_base_classes.json`
+14. `data/text/tct_ngc_v3_hierarchical_v2_pseudo_novel_classes.json`
 
 **训练配置（3）**
-13. `configs/ours/yolov8_l_tct_ngc_31class_oracle.py`
-14. `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`
-15. `configs/ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py`
+15. `configs/ours/yolov8_l_tct_ngc_31class_oracle.py`
+16. `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py`
+17. `configs/ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py`
 
 **评估配置（4）**
-16. `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py`
-17. `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py`
-18. `configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_base_eval.py`
-19. `configs/eval/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo_novel_eval.py`
+18. `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_base_eval.py`
+19. `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_novel_eval.py`
+20. `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py`
+21. `configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py`
 
 ### 条件文件（Phase 3，诊断后选择性创建）
 20. `tools/domain_calibration.py`

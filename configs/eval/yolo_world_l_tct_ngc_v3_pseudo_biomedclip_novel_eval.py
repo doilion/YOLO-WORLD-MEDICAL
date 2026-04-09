@@ -1,8 +1,9 @@
-# ========== TCT_NGC V3 BiomedCLIP V2 Pseudo-Novel 评估配置 ==========
+# ========== TCT_NGC V3 Pseudo-Novel 评估配置 (BiomedCLIP) ==========
 """
-评估 BiomedCLIP 层次化 V2 在 4 个 Pseudo-Novel 类上的零样本检测性能
+评估 Plain BiomedCLIP + expanded text 在 4 个 Pseudo-Novel 类上的
+零样本检测性能。Pseudo-Novel 全部是非 negative，使用标准 CocoMetric。
 """
-_base_ = '../ours/yolo_world_l_tct_ngc_v3_biomedclip_hierarchical_v2_pseudo.py'
+_base_ = '../ours/yolo_world_l_tct_ngc_v3_pseudo_biomedclip.py'
 
 # ========== 类别定义 ==========
 pseudo_novel_classes = [
@@ -22,10 +23,10 @@ model = dict(
         head_module=dict(
             num_classes=num_classes)))
 
-# ========== 测试数据集配置 (层次化文本) ==========
+# ========== 测试数据集配置 ==========
 test_pipeline = [
     *_base_.test_pipeline[:-1],
-    dict(type='HierarchicalLoadText', num_attr_types=4),
+    dict(type='LoadText'),
     dict(
         type='mmdet.PackDetInputs',
         meta_keys=('img_id', 'img_path', 'ori_shape', 'img_shape',
@@ -42,14 +43,14 @@ coco_val_dataset = dict(
         ann_file='annotations/test_pseudo_novel.json',
         data_prefix=dict(img=''),
         filter_cfg=dict(filter_empty_gt=False, min_size=32)),
-    class_text_path='data/text/tct_ngc_v3_hierarchical_v2_pseudo_novel_classes.json',
+    class_text_path='data/text/tct_ngc_v3_expanded_pseudo_novel_classes.json',
     pipeline=test_pipeline)
 
 val_dataloader = dict(
-    batch_size=3,
-    num_workers=0,
-    persistent_workers=False,
-    pin_memory=False,
+    batch_size=16,
+    num_workers=4,
+    persistent_workers=True,
+    pin_memory=True,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader

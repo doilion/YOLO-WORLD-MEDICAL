@@ -3139,25 +3139,45 @@ class BiomedCLIPLanguageBackbone(BaseModule):
 
         if not OPEN_CLIP_AVAILABLE:
             raise ImportError(
-                'open_clip is not available. Please install: pip install open_clip_torch>=2.23.0'
+                'open_clip is not available. Please install: '
+                'pip install open_clip_torch>=2.23.0'
             )
 
         self.frozen_modules = frozen_modules
 
         # 加载模型和tokenizer
-        self.model, _ = open_clip.create_model_from_pretrained(model_name)
+        self.model, _ = open_clip.create_model_from_pretrained(
+            model_name)
         self.tokenizer = open_clip.get_tokenizer(model_name)
         self._freeze_modules()
+
+        # 缓存设备引用和冻结模式的文本特征字典
+        self._device = None
+        self._feat_cache = {}
+
+    def _get_device(self):
+        if self._device is None:
+            self._device = next(self.model.parameters()).device
+        return self._device
+
+    def _encode_texts(self, texts):
+        """编码文本列表并返回 L2 归一化的特征."""
+        tokens = self.tokenizer(texts)
+        tokens = tokens.to(self._get_device())
+        with torch.no_grad():
+            feats = self.model.encode_text(tokens)
+        feats = feats / feats.norm(dim=-1, keepdim=True)
+        return feats
 
     def forward(self, text: List[List[str]]) -> Tensor:
         """Forward pass for text encoding.
 
         Args:
             text: Nested list of text descriptions.
-                  Format: [[class1_desc, class1_desc, ...], [class2_desc, ...], ...]
+                  Format: [[cls1_desc, ...], [cls2_desc, ...], ...]
 
         Returns:
-            Tensor: Text features of shape [batch_size, num_classes, 512]
+            Tensor: Text features [batch_size, num_classes, 512]
         """
         num_per_batch = [len(t) for t in text]
         assert max(num_per_batch) == min(num_per_batch), (
@@ -3176,24 +3196,45 @@ class BiomedCLIPLanguageBackbone(BaseModule):
             else:
                 processed_text.append(str(t))
 
-        # Tokenize
-        tokens = self.tokenizer(processed_text)
-        # 获取模型设备
-        device = next(self.model.parameters()).device
-        tokens = tokens.to(device)
+        # 冻结模式：使用字典缓存 (相同文本输出恒定)
+        # 注意: 缓存仅在 *完全* 冻结时安全; 部分冻结 ([some_layer])
+        # 时 encoder 仍可被反向更新, 缓存会变成过时特征
+        cache_enabled = (
+            len(self.frozen_modules) > 0
+            and self.frozen_modules[0] == 'all')
+        if cache_enabled:
+            all_feats = []
+            uncached = []
+            uncached_idx = []
 
-        # 编码 (冻结时用 no_grad)
-        if len(self.frozen_modules) > 0:
-            with torch.no_grad():
-                txt_feats = self.model.encode_text(tokens)
+            for i, t in enumerate(processed_text):
+                if t in self._feat_cache:
+                    all_feats.append(
+                        (i, self._feat_cache[t]))
+                else:
+                    uncached.append(t)
+                    uncached_idx.append(i)
+
+            if uncached:
+                feats = self._encode_texts(uncached)
+                for j, idx in enumerate(uncached_idx):
+                    cached = feats[j].detach()
+                    self._feat_cache[uncached[j]] = cached
+                    all_feats.append((idx, cached))
+
+            all_feats.sort(key=lambda x: x[0])
+            txt_feats = torch.stack(
+                [f for _, f in all_feats])
         else:
+            # 非冻结模式：正常编码 (不缓存)
+            tokens = self.tokenizer(processed_text)
+            tokens = tokens.to(self._get_device())
             txt_feats = self.model.encode_text(tokens)
+            txt_feats = txt_feats / txt_feats.norm(
+                dim=-1, keepdim=True)
 
-        # L2 归一化
-        txt_feats = txt_feats / txt_feats.norm(dim=-1, keepdim=True)
-
-        # Reshape: [total, 512] -> [batch_size, num_classes, 512]
-        txt_feats = txt_feats.reshape(-1, num_per_batch[0], txt_feats.shape[-1])
+        txt_feats = txt_feats.reshape(
+            -1, num_per_batch[0], txt_feats.shape[-1])
         return txt_feats
 
     def _freeze_modules(self):

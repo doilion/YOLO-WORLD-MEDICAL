@@ -47,10 +47,10 @@ coco_val_dataset = dict(
     pipeline=test_pipeline)
 
 val_dataloader = dict(
-    batch_size=3,
-    num_workers=0,
-    persistent_workers=False,
-    pin_memory=False,
+    batch_size=16,
+    num_workers=4,
+    persistent_workers=True,
+    pin_memory=True,
     dataset=coco_val_dataset)
 
 test_dataloader = val_dataloader
