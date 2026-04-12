@@ -130,7 +130,9 @@ model = dict(
                        type='CorrespondenceDistillationLoss',
                        teacher_embeddings_path='data/embeddings/biomistral_expanded_4096.npy',
                        negative_pressure=0.4,
-                       loss_weight=30.0)),
+                       loss_weight=30.0,
+                       reference_embeddings_path='data/embeddings/biomedclip_expanded_512.npy',
+                       align_weight=0.1)),
     train_cfg=dict(assigner=dict(num_classes=num_training_classes)),
     test_cfg=dict(
         score_thr=0.001,

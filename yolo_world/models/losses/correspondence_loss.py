@@ -44,12 +44,22 @@ class CorrespondenceDistillationLoss(nn.Module):
             Contains ALL classes (base + novel).
         negative_pressure (float): Bias b subtracted from F.
         loss_weight (float): Scalar multiplier.
+        reference_embeddings_path (str, optional): Path to
+            reference .npy embeddings [C, D_ref] for online
+            alignment regularization (e.g. BiomedCLIP 512d).
+            Prevents MLP from drifting away from the aligned
+            space during training. Default None (no anchor).
+        align_weight (float): Weight for alignment loss term
+            relative to STEGO loss. Only used when
+            reference_embeddings_path is set. Default 0.1.
     """
 
     def __init__(self,
                  teacher_embeddings_path: str,
                  negative_pressure: float = 0.6,
-                 loss_weight: float = 1.0):
+                 loss_weight: float = 1.0,
+                 reference_embeddings_path: str = None,
+                 align_weight: float = 0.1):
         super().__init__()
         self.loss_weight = loss_weight
         self.negative_pressure = negative_pressure
@@ -71,6 +81,22 @@ class CorrespondenceDistillationLoss(nn.Module):
         self.register_buffer(
             'F_matrix', torch.from_numpy(F_matrix))
         self.num_classes = F_matrix.shape[0]
+
+        # Online alignment anchor (e.g. BiomedCLIP 512d)
+        self.align_weight = align_weight
+        if reference_embeddings_path is not None:
+            ref = np.load(
+                reference_embeddings_path).astype(np.float32)
+            ref_t = torch.from_numpy(ref)
+            ref_t = F.normalize(ref_t, p=2, dim=-1)
+            self.register_buffer('reference_feats', ref_t)
+            print_log(
+                f'[CorrespondenceDistillationLoss] '
+                f'Online alignment anchor loaded: '
+                f'{ref.shape}, align_weight={align_weight}',
+                logger='current')
+        else:
+            self.reference_feats = None
 
         # Will be set by YOLOWorldDetector._link_corr_loss_projection()
         object.__setattr__(self, '_projection_ref', None)
@@ -138,5 +164,13 @@ class CorrespondenceDistillationLoss(nn.Module):
 
         loss = -(torch.clamp(S_off, min=0.0, max=0.8)
                  * (F_off - self.negative_pressure)).mean()
+
+        # Online alignment: prevent MLP from drifting away
+        # from the reference space during training
+        if self.reference_feats is not None:
+            cos = F.cosine_similarity(
+                feats, self.reference_feats, dim=-1)
+            loss_align = (1 - cos).mean()
+            loss = loss + self.align_weight * loss_align
 
         return self.loss_weight * loss
