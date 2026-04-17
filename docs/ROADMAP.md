@@ -20,9 +20,9 @@
        数据加载✅ Loss收敛✅ 显存6.3GB/24GB✅ 速度~1s/iter✅
        注: 评估流程未验证(中断), 正式训练首epoch需确认eval输出
 
-第 2 组：锚点基线 ← 当前阶段
-  ├─ [并行] CLIP baseline × 2 seed（max_epochs=70）
-  └─ [并行] Plain BiomedCLIP + expanded × 2 seed（max_epochs=80）
+第 2 组：锚点基线 ✅ 已完成（2026-04-13）
+  ├─ CLIP baseline × 2 seed: Base 32.65±0.15%, macro_3 7.23±0.00%
+  └─ Plain BiomedCLIP + expanded × 2 seed: Base 33.25±0.45%, macro_3 1.27±0.10%
 
 第 3 组：关键诊断（判断主瓶颈）
   ├─ [并行] 31 类 closed-set oracle
@@ -42,7 +42,7 @@
 | 组别 | 状态 | 细化文档 |
 |------|------|---------|
 | 第 1 组：验证闭环 | 已完成 | `docs/roadmap/group_1_validation_closure.md` |
-| 第 2 组：锚点基线 | 进行中 | `docs/roadmap/group_2_anchor_baselines.md` |
+| 第 2 组：锚点基线 | 已完成 | `docs/roadmap/group_2_anchor_baselines.md` |
 | 第 3 组：关键诊断 | 未开始 | `docs/roadmap/group_3_diagnostics.md` |
 | 第 4 组：错误分析 | 未开始 | `docs/roadmap/group_4_error_analysis.md` |
 | 第 5 组：低风险建模 | 未开始 | `docs/roadmap/group_5_low_risk_modeling.md` |
@@ -57,36 +57,33 @@
 
 ---
 
-## 第 2 组当前状态（2026-04-09）
+## 第 2 组最终结果（2026-04-13）
 
-### CLIP baseline（2 seed）
+### 汇总
 
-| Seed | 机器 | 状态 | Epochs | Best Epoch | pseudo-base mAP | pseudo-novel macro_3 | macro_4 |
-|------|------|------|--------|-----------|-----------------|---------------------|---------|
-| 3407 | 3090 | **已完成** | 70/70 | 41 | 0.328 | 0.0723 | 0.086 |
-| 42 | 3090 | **已完成** (68/70, epoch 69 中断) | 68 | 42 | 0.325 | 待 eval | 待 eval |
+| 编码器 | Seed | Best Epoch | Base mAP | macro_3 | macro_4 |
+|--------|------|-----------|----------|---------|---------|
+| CLIP | 3407 | 41 | 32.8% | **7.23%** | 8.60% |
+| CLIP | 42 | 42 | 32.5% | **7.23%** | 7.38% |
+| BiomedCLIP | 3407 | 32 | 32.8% | **1.17%** | 2.83% |
+| BiomedCLIP | 42 | 27 | 33.7% | **1.37%** | 6.55% |
 
-- seed3407 checkpoint: `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/best_coco_bbox_mAP_epoch_41.pth`
-- seed42 checkpoint: `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed42_3090/best_coco_bbox_mAP_epoch_42.pth`
-- seed42 的 pseudo-novel eval 尚未运行
+均值 ± 标准差（3090 family）：
 
-### Plain BiomedCLIP + expanded text（2 seed）
+| 编码器 | Base mAP | macro_3 |
+|--------|----------|---------|
+| CLIP | 32.65 ± 0.15% | **7.23 ± 0.00%** |
+| BiomedCLIP | 33.25 ± 0.45% | **1.27 ± 0.10%** |
 
-| Seed | 机器 | 状态 | Epochs | Best Epoch | pseudo-base mAP | ETA |
-|------|------|------|--------|-----------|-----------------|-----|
-| 3407 | 3090 | **训练中** (v2) | 47/80 | 32 | 0.328 | ~19h |
-| 42 | 3090 | **训练中** | 14/80 | 13 | 0.297 | ~4天 |
+**关键发现**：BiomedCLIP base 略高 (+0.6%)，但 pseudo-novel macro_3
+远低于 CLIP (1.27% vs 7.23%)。主要瓶颈在 respiratory tract-Diseased
+cells (CLIP 15.5% vs BiomedCLIP 0.2%)。
 
-- seed3407_v2 checkpoint (当前 best): `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407_v2/best_coco_bbox_mAP_epoch_32.pth`
-- seed42 checkpoint (当前 best): `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed42/best_coco_bbox_mAP_epoch_13.pth`
-- 注：seed3407 初次运行仅到 epoch 6 即废弃，v2 为正式运行
+详细结果见 `docs/roadmap/group_2_anchor_baselines.md`。
 
 ### 下一步
 
-1. 等待 BiomedCLIP 两组训练完成
-2. 对 CLIP seed42 运行 pseudo-novel eval
-3. 对 BiomedCLIP 两组运行 pseudo-base eval + pseudo-novel eval
-4. 汇总 macro_3 mean±std，完成第 2 组验收
+第 2 组已完成，进入第 3 组诊断阶段。
 
 ### 配置说明
 
@@ -195,7 +192,7 @@ CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
 ## 验收标准
 
 - [x] Pseudo-novel split 通过 4 个 sanity check
-- [ ] 基线重训在 pseudo split 上给出 macro_3 的 mean±std
+- [x] 基线重训在 pseudo split 上给出 macro_3 的 mean±std
 - [ ] Closed-set oracle 给出 11 novel per-class AP + 样本量/分布异常分桶
 - [ ] GT-crop classifier 给出 11 novel confusion matrix
 - [ ] True novel 不再参与任何调参

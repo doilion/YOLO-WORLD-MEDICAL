@@ -12,7 +12,7 @@
 > 理由：锚点应隔离编码器质量差异，不引入额外融合模块。
 > Hierarchical V2 移至第 5 组作为建模改进验证。
 
-当前组别状态：`进行中`
+当前组别状态：`已完成`（2026-04-13）
 
 ## 目标与成功标准
 
@@ -59,23 +59,54 @@
   - `respiratory tract-Diseased cells`
 - `Urine-SHGUC` 单独记录，但不作为主模型选择指标
 
-## 实验矩阵
+## 汇总结果
 
-### CLIP baseline
+### 核心指标对比
 
-| 实验 | 配置 | seed | max_epochs | family | 状态 | work_dir | best ckpt | 备注 |
-|------|------|------|------------|--------|------|----------|-----------|------|
-| CLIP seed3407 | `pseudo_base.py` | 3407 | 70 | 3090 family | 已完成（support） | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed3407/` | `best_coco_bbox_mAP_epoch_41.pth` | 唯一已评估 seed |
-| CLIP seed2 | `pseudo_base.py` | 待定 | 70 | 2080 official | 待启动 | 待定 | 待定 | 双卡 2080 official |
+| 编码器 | Seed | Best Epoch | Base mAP | macro_3 | macro_4 |
+|--------|------|-----------|----------|---------|---------|
+| CLIP | 3407 | 41 | 32.8% | **7.23%** | 8.60% |
+| CLIP | 42 | 42 | 32.5% | **7.23%** | 7.38% |
+| BiomedCLIP | 3407 | 32 | 32.8% | **1.17%** | 2.83% |
+| BiomedCLIP | 42 | 27 | 33.7% | **1.37%** | 6.55% |
 
-### Plain BiomedCLIP + expanded
+### 均值 ± 标准差（3090 family）
 
-| 实验 | 配置 | seed | max_epochs | family | 状态 | work_dir | best ckpt | 备注 |
-|------|------|------|------------|--------|------|----------|-----------|------|
-| BiomedCLIP seed3407 | `pseudo_biomedclip.py` | 3407 | 80 | 3090 family | 待启动 | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407/` | 待定 | 3090 双卡 |
-| BiomedCLIP seed2 | `pseudo_biomedclip.py` | 待定 | 80 | 2080 official | 未开始 | 待定 | 待定 | 双卡 2080 official |
+| 编码器 | Base mAP | macro_3 | 结论 |
+|--------|----------|---------|------|
+| CLIP | 32.65 ± 0.15% | **7.23 ± 0.00%** | 零样本稳定 |
+| BiomedCLIP | 33.25 ± 0.45% | **1.27 ± 0.10%** | 零样本极差 |
 
-## 已验证结果
+### Pseudo-Novel 逐类 AP
+
+| 类别 | CLIP s3407 | CLIP s42 | BiomedCLIP s3407 | BiomedCLIP s42 |
+|------|-----------|---------|-----------------|---------------|
+| asch | 5.8 | 5.5 | 3.2 | 4.0 |
+| SE-Breast cancer | 0.3 | 0.9 | 0.0 | 0.0 |
+| Urine-SHGUC | 12.7 | 7.8 | 7.8 | **22.1** |
+| RT-Diseased cells | **15.6** | **15.3** | 0.3 | 0.1 |
+
+### 关键发现
+
+1. **BiomedCLIP base 略高 (+0.6%)**：BiomedCLIP 在 base 检测上与
+   CLIP 持平或略好（33.25% vs 32.65%），说明编码器质量差异在
+   闭集上不大
+
+2. **BiomedCLIP pseudo-novel 远低于 CLIP**：macro_3 仅 1.27% vs
+   7.23%，差距 5.7x。主要瓶颈在 `respiratory tract-Diseased cells`
+   （CLIP 15.5% vs BiomedCLIP 0.2%）
+
+3. **Urine-SHGUC 是噪声指标**：BiomedCLIP s42 高达 22.1%，但仅
+   137 样本，方差极大。ROADMAP 排除该类作为主指标是正确的
+
+4. **Serous effusion-Breast cancer 两个编码器都近零**：该类对
+   两种编码器都是极难的零样本类别
+
+5. **CLIP 零样本泛化更强的假说**：CLIP 在更大规模自然图像上
+   预训练，可能保留了更好的通用视觉-文本对齐能力。BiomedCLIP
+   的医学领域特化反而可能导致对未见类别的泛化能力下降
+
+## 已验证实验详情
 
 ### CLIP baseline seed3407
 
@@ -90,20 +121,89 @@
 | pseudo_novel_macro_3 | `0.0723` |
 | Urine-SHGUC AP | `0.127` |
 
+### CLIP baseline seed42
+
+| 字段 | 值 |
+|------|-----|
+| family | `3090 family` |
+| seed | `42` |
+| best epoch | `42` |
+| checkpoint | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed42_3090/best_coco_bbox_mAP_epoch_42.pth` |
+| pseudo-base mAP | `0.325` |
+| pseudo-novel macro_4 | `0.074` |
+| pseudo_novel_macro_3 | `0.0723` |
+| Urine-SHGUC AP | `0.078` |
+
 novel 逐类 AP：
 
 | 类别 | AP |
 |------|-----|
-| asch | `0.058` |
-| Serous effusion-Breast cancer | `0.003` |
-| Urine-SHGUC | `0.127` |
-| respiratory tract-Diseased cells | `0.156` |
+| asch | `0.055` |
+| Serous effusion-Breast cancer | `0.009` |
+| Urine-SHGUC | `0.078` |
+| respiratory tract-Diseased cells | `0.153` |
 
-说明：该结果是 `3090 family` 支持性结果，不与 `2080 official` 混做 `mean±std`。
+### BiomedCLIP seed3407 (v2)
 
-## 训练命令模板
+| 字段 | 值 |
+|------|-----|
+| family | `3090 family` |
+| seed | `3407` |
+| best epoch | `32` |
+| checkpoint | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed3407_v2/best_coco_bbox_mAP_epoch_32.pth` |
+| pseudo-base mAP | `0.328` |
+| pseudo-novel macro_4 | `0.028` |
+| pseudo_novel_macro_3 | `0.0117` |
+| Urine-SHGUC AP | `0.078` |
 
-### BiomedCLIP（3090 双卡，batch=24）
+novel 逐类 AP：
+
+| 类别 | AP |
+|------|-----|
+| asch | `0.032` |
+| Serous effusion-Breast cancer | `0.000` |
+| Urine-SHGUC | `0.078` |
+| respiratory tract-Diseased cells | `0.003` |
+
+### BiomedCLIP seed42
+
+| 字段 | 值 |
+|------|-----|
+| family | `3090 family` |
+| seed | `42` |
+| best epoch | `27` |
+| checkpoint | `work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed42/best_coco_bbox_mAP_epoch_27.pth` |
+| pseudo-base mAP | `0.337` |
+| pseudo-novel macro_4 | `0.066` |
+| pseudo_novel_macro_3 | `0.0137` |
+| Urine-SHGUC AP | `0.221` |
+
+novel 逐类 AP：
+
+| 类别 | AP |
+|------|-----|
+| asch | `0.040` |
+| Serous effusion-Breast cancer | `0.000` |
+| Urine-SHGUC | `0.221` |
+| respiratory tract-Diseased cells | `0.001` |
+
+## 训练配置参考
+
+### 共同参数
+
+| 参数 | CLIP | BiomedCLIP |
+|------|------|------------|
+| GPU | 2× 3090 | 2× 3090 |
+| batch_size | 24 | 24 |
+| accumulative_counts | 3 | 3 |
+| 有效 batch | 144 | 144 |
+| max_epochs | 70 | 80 |
+| 训练配置 | `pseudo_base.py` | `pseudo_biomedclip.py` |
+| 文本 | 类名 | expanded |
+
+### 训练命令
+
+BiomedCLIP（3090 双卡，batch=24）：
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
@@ -111,58 +211,47 @@ CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
   --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED> \
   --cfg-options randomness.seed=<SEED> \
     train_dataloader.batch_size=24 \
-    train_dataloader.num_workers=24 \
+    train_dataloader.num_workers=4 \
+    train_dataloader.pin_memory=False \
+    val_dataloader.num_workers=2 \
+    val_dataloader.pin_memory=False \
     optim_wrapper.accumulative_counts=3 \
     optim_wrapper.optimizer.batch_size_per_gpu=24
 ```
 
-有效 batch = 2×24×3 = 144，显存约 15-16GB（plain BiomedCLIP 与 CLIP 接近）。
-
-### BiomedCLIP eval
-
-```bash
-# pseudo-base
-CUDA_VISIBLE_DEVICES=0,1 PORT=29503 \
-./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_base_eval.py \
-  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>/best_coco_bbox_mAP_epoch_XX.pth 2 \
-  --work-dir work_dirs/eval_biomedclip_seed<SEED>_pseudo_base
-
-# pseudo-novel
-CUDA_VISIBLE_DEVICES=0,1 PORT=29504 \
-./tools/dist_test.sh configs/eval/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_novel_eval.py \
-  work_dirs/yolo_world_l_tct_ngc_v3_pseudo_biomedclip_seed<SEED>/best_coco_bbox_mAP_epoch_XX.pth 2 \
-  --work-dir work_dirs/eval_biomedclip_seed<SEED>_pseudo_novel
-```
-
-### CLIP（双卡，batch=24，不变）
+CLIP（3090 双卡）：
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 MASTER_PORT=29502 \
 ./tools/dist_train.sh configs/ours/yolo_world_l_tct_ngc_v3_pseudo_base.py 2 --amp \
-  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED>_2080 \
+  --work-dir work_dirs/yolo_world_l_tct_ngc_v3_pseudo_base_seed<SEED> \
   --cfg-options randomness.seed=<SEED>
 ```
 
-## CLIP seed3407 训练参数参考
+### Eval 命令
 
-来自实际训练日志 (`20260326_190816.log`)：
+```bash
+# pseudo-novel
+CUDA_VISIBLE_DEVICES=<GPU> \
+python tools/test.py configs/eval/yolo_world_l_tct_ngc_v3_pseudo_<encoder>_novel_eval.py \
+  work_dirs/<work_dir>/best_coco_bbox_mAP_epoch_XX.pth \
+  --work-dir work_dirs/eval_<encoder>_seed<SEED>_pseudo_novel
+```
 
-| 参数 | 值 |
-|------|-----|
-| GPU | 2× 3090 |
-| batch_size | 24 |
-| num_workers | 12 |
-| accumulative_counts | 3 |
-| 有效 batch | 2×24×3 = 144 |
-| iters/epoch | 1102 |
-| iter 时间 (稳定) | ~1.7-1.9s |
-| 显存 | ~15.4GB |
-| 总耗时 | ~2 天 10 小时 |
+## 对第 3 组的影响
 
-## 下一步
+1. **BiomedCLIP 零样本退化需诊断**：是 BiomedCLIP 文本空间问题，
+   还是 expanded text 格式问题？第 3 组的 closed-set oracle 和
+   GT-crop classifier 可以帮助定位
 
-1. 在 `3090 family` 启动 `Plain BiomedCLIP` seed3407
-2. 完成后与 CLIP seed3407 对比，确认 BiomedCLIP 编码器增益
-3. 在 `2080 official` 启动两组 official 2-seed
-4. 对同一 family 内的结果做 `mean±std`
-5. 进入第 3 组诊断
+2. **CLIP macro_3 = 7.23% 为诊断基线**：第 3 组 oracle 如果
+   给出 macro_3 >> 7.23%，说明文本对齐是瓶颈；如果接近，
+   说明视觉判别本身就困难
+
+3. **respiratory tract-Diseased cells 是关键区分类**：CLIP 15.5%
+   vs BiomedCLIP 0.2%，值得在第 4 组做详细错误分析
+
+---
+
+*完成日期: 2026-04-13*
+*所有实验均在 3090 family 上运行*
