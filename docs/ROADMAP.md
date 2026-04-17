@@ -24,9 +24,9 @@
   ├─ CLIP baseline × 2 seed: Base 32.65±0.15%, macro_3 7.23±0.00%
   └─ Plain BiomedCLIP + expanded × 2 seed: Base 33.25±0.45%, macro_3 1.27±0.10%
 
-第 3 组：关键诊断（判断主瓶颈）
-  ├─ [并行] 31 类 closed-set oracle
-  └─ [并行] GT-crop classifier
+第 3 组：关键诊断 🔄 进行中（2026-04-17）
+  ├─ GT-crop classifier ✅ Novel F1 = 89.32% → 排除视觉判别瓶颈
+  └─ 31 类 closed-set oracle ⏸️ 待启动（需计算 Oracle Gap）
 
 第 4 组：错误分析
   └─ 详细错误分析 + 文本相似度
@@ -43,7 +43,7 @@
 |------|------|---------|
 | 第 1 组：验证闭环 | 已完成 | `docs/roadmap/group_1_validation_closure.md` |
 | 第 2 组：锚点基线 | 已完成 | `docs/roadmap/group_2_anchor_baselines.md` |
-| 第 3 组：关键诊断 | 未开始 | `docs/roadmap/group_3_diagnostics.md` |
+| 第 3 组：关键诊断 | 进行中 | `docs/roadmap/group_3_diagnostics.md` |
 | 第 4 组：错误分析 | 未开始 | `docs/roadmap/group_4_error_analysis.md` |
 | 第 5 组：低风险建模 | 未开始 | `docs/roadmap/group_5_low_risk_modeling.md` |
 
@@ -84,6 +84,48 @@ cells (CLIP 15.5% vs BiomedCLIP 0.2%)。
 ### 下一步
 
 第 2 组已完成，进入第 3 组诊断阶段。
+
+---
+
+## 第 3 组当前状态（2026-04-17）
+
+### GT-Crop Classifier 结果
+
+| 指标 | 数值 | 说明 |
+|------|------|------|
+| **Novel F1 (4类)** | **89.32%** | 4个pseudo-novel类的平均F1 |
+| **Novel F1 (3类)** | **91.03%** | 排除Urine-SHGUC后的macro_3 |
+| Base F1 (16类) | 84.72% | Base类的平均F1 |
+| Overall F1 (20类) | 85.64% | 全部类别平均F1 |
+
+**逐类 F1**：
+- asch: 77.0%
+- SE-Breast cancer: 99.5%
+- RT-Diseased cells: 96.6%
+- Urine-SHGUC: 84.2%
+
+**关键发现**：Novel F1 = 89.32% >> 65% 门槛，说明：
+- ✅ 视觉判别能力很强（给定 GT crops，ResNet-50 能以 89% F1 区分）
+- ❌ **不是视觉判别瓶颈**
+- 🔍 需要 Oracle Gap 进一步区分是文本对齐还是定位/检测瓶颈
+
+### Oracle 实验
+
+**状态**：待启动（用户暂时不需要训练）
+
+**配置**：`configs/ours/yolo_world_l_tct_ngc_v3_31class_oracle.py`（31 类，50 epochs）
+
+**预期产出**：Oracle Gap = Oracle macro_3 - 7.23%
+
+详细结果见 `docs/roadmap/group_3_diagnostics.md`。
+
+### 下一步
+
+等待 Oracle 训练完成后，根据 Oracle Gap 判断：
+- Oracle Gap ≥ 15 → 文本对齐瓶颈 → 第 5 组（多描述、domain cal）
+- Oracle Gap 小 → 定位/检测瓶颈 → 第 5 组（tiling、P2、ICMF）
+
+---
 
 ### 配置说明
 
