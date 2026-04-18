@@ -1,5 +1,6 @@
 # Copyright (c) Tencent Inc. All rights reserved.
 import itertools
+import json
 import warnings
 from typing import List, Sequence, Tuple, Optional, Dict, Any
 import torch
@@ -4069,3 +4070,61 @@ class HierarchicalCLIPAdapterLanguageBackbone(BaseModule):
 
         if self.freeze_fusion:
             self._freeze_fusion_layers()
+
+
+@MODELS.register_module()
+class RandomEmbeddingBackbone(BaseModule):
+    """Randomly initialized learnable text embeddings (no text encoder).
+
+    Ablation baseline: replaces CLIP/BiomedCLIP with nn.Embedding to test
+    whether text semantic encoding actually contributes to performance.
+
+    Args:
+        class_text_path (str): Path to JSON [[text, ...], ...] covering ALL
+            classes (base + novel). Base class embeddings are trained;
+            novel class embeddings stay randomly initialized.
+        embed_dim (int): Embedding dimension, must match neck guide_channels.
+    """
+
+    def __init__(self,
+                 class_text_path: str,
+                 embed_dim: int = 512,
+                 init_cfg=None):
+        super().__init__(init_cfg=init_cfg)
+        with open(class_text_path) as f:
+            class_texts = json.load(f)
+        self.text_to_idx = {}
+        for idx, texts in enumerate(class_texts):
+            for t in texts:
+                self.text_to_idx[t] = idx
+        num_classes = len(class_texts)
+        self.embedding = nn.Embedding(num_classes, embed_dim)
+
+    def forward(self, text):
+        # Mirror CLIP's batched-text handling so output is [B, N, embed_dim].
+        # yolow_collate batches per-sample texts into a 2D/3D structure:
+        #   train:  [[cls1, cls2, ..., clsN], [cls1, ..., clsN], ...]  [B, N]
+        #   val:    [[[cls1], [cls2], ...], [[cls1], ...], ...]         [B, N, 1]
+        # reparameterize passes [['cls1'], ['cls2'], ..., ['clsN']]     [N, 1]
+        if text and isinstance(text[0], list):
+            num_per_batch = [len(t) for t in text]
+            flat = list(itertools.chain(*text))
+            # each element may be a string (train) or a single-item list (val)
+            keys = [t[0] if isinstance(t, list) else t for t in flat]
+        else:
+            keys = list(text)
+            num_per_batch = [len(keys)]
+        missing = [k for k in keys if k not in self.text_to_idx]
+        if missing:
+            raise KeyError(
+                f'RandomEmbeddingBackbone: unknown class names {missing}. '
+                f'Check that class_text_path covers all evaluated classes.')
+        device = self.embedding.weight.device
+        indices = torch.tensor(
+            [self.text_to_idx[k] for k in keys],
+            dtype=torch.long, device=device)
+        txt_feats = self.embedding(indices)  # [B*N or N, embed_dim]
+        # reshape to [B, N, embed_dim] — same convention as CLIP backbone
+        txt_feats = txt_feats.reshape(-1, num_per_batch[0],
+                                      txt_feats.shape[-1])
+        return txt_feats
