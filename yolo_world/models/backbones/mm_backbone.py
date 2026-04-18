@@ -4108,6 +4108,9 @@ class RandomEmbeddingBackbone(BaseModule):
         # reparameterize passes [['cls1'], ['cls2'], ..., ['clsN']]     [N, 1]
         if text and isinstance(text[0], list):
             num_per_batch = [len(t) for t in text]
+            assert len(set(num_per_batch)) == 1, (
+                f'RandomEmbeddingBackbone: unequal text counts per batch '
+                f'item {num_per_batch}. Padding may have caused a mismatch.')
             flat = list(itertools.chain(*text))
             # each element may be a string (train) or a single-item list (val)
             keys = [t[0] if isinstance(t, list) else t for t in flat]

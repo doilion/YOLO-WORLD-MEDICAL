@@ -1,4 +1,8 @@
 # ========== 随机嵌入消融 - Base 评估配置 ==========
+# 注意：data_root 和 ann_file 硬编码为 2080 路径 (/root/datasets/TCT_NGC)。
+# 本机运行需通过 --cfg-options 覆盖：
+#   --cfg-options "coco_val_dataset.dataset.data_root=/home1/liwenjie/TCT_NGC" \
+#                "val_evaluator.ann_file=/home1/liwenjie/TCT_NGC/annotations/test_base_v2.json"
 _base_ = '../ours/yolo_world_l_tct_ngc_v3_random_embed.py'
 
 base_classes = [

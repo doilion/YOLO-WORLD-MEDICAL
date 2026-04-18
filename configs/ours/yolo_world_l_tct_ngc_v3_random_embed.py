@@ -27,7 +27,9 @@ model = dict(
 )
 
 # ========== 优化器：开放文本模型学习率 ==========
-# 基线中 backbone.text_model lr_mult=0（冻结），这里改为可训练
+# 基线中 backbone.text_model lr_mult=0（冻结），这里改为可训练。
+# accumulative_counts 继承基类的 2（8卡有效 batch=128）；
+# 4 卡训练时需通过 --cfg-options optim_wrapper.accumulative_counts=4 覆盖。
 optim_wrapper = dict(
     paramwise_cfg=dict(
         custom_keys={

@@ -1,8 +1,6 @@
 # ========== 随机嵌入消融 - Novel 评估配置 ==========
-"""
-Novel 类别的零样本检测评估。
-随机嵌入对 novel 类别无语义先验，预期 mAP 极低（接近随机）。
-"""
+# Novel 类别零样本检测。随机嵌入无语义先验，预期 mAP 接近随机。
+# 注意：data_root/ann_file 硬编码为 2080 路径，本机运行需 --cfg-options 覆盖。
 _base_ = '../ours/yolo_world_l_tct_ngc_v3_random_embed.py'
 
 novel_classes = [
