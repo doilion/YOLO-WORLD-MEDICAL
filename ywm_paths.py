@@ -1,4 +1,14 @@
-"""Runtime path helpers for multi-machine experiment orchestration."""
+"""Runtime path helpers for the 3090 single-machine setup.
+
+Env vars override defaults:
+- TCT_NGC_ROOT: dataset root. Default is /home1/liwenjie/TCT_NGC
+  (May 2026 32-class OVD refresh). Set explicitly to switch to:
+    /home1/liwenjie/TCT_NGC_640      (640 letterbox cache, fast baseline)
+    /home1/liwenjie/TCT_NGC_old      (legacy 20+11 v2/v3 split)
+- YWM_ROOT: repository root.
+- YWM_PRETRAINED_ROOT: directory holding pretrained .pth files.
+- YWM_WORKDIR_ROOT: training output directory.
+"""
 
 import os
 import os.path as osp
@@ -10,10 +20,16 @@ REPO_ROOT_ENV = 'YWM_ROOT'
 PRETRAINED_ROOT_ENV = 'YWM_PRETRAINED_ROOT'
 WORKDIR_ROOT_ENV = 'YWM_WORKDIR_ROOT'
 
+# Active dataset: 32-class TCT_NGC (May 2026 OVD-aware refresh).
+# Cache and legacy roots are reachable via TCT_NGC_ROOT override:
+#   /home1/liwenjie/TCT_NGC_640  — 640 letterbox cache (dev splits only;
+#                                  use tools/cache_tct_ngc_640.py to
+#                                  cache train / test_base_clean /
+#                                  test_novel / hard_test on demand).
+#   /home1/liwenjie/TCT_NGC_old  — legacy 20+11 v2/v3 split for V3
+#                                  experiment reproduction only.
 DATA_ROOT_CANDIDATES = (
-    '/root/commonfile/TCT_NGC',
     '/home1/liwenjie/TCT_NGC',
-    '/root/datasets/TCT_NGC',
 )
 
 
