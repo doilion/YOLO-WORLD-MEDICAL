@@ -10,6 +10,7 @@ from .medical_transforms import (
     MedicalCellStainAugmentation, MedicalCellMorphologyAugmentation,
     MedicalCellDensityAugmentation, MedicalClassSpecificAugmentation,
     MedicalMultiScaleAugmentation, MedicalRobustnessAugmentation)
+from .organ_extractor import OrganExtractor
 
 __all__ = ['RandomLoadText', 'LoadText', 'MultiModalMosaic',
            'MultiModalMosaic9', 'YOLOv5MultiModalMixUp',
@@ -17,4 +18,5 @@ __all__ = ['RandomLoadText', 'LoadText', 'MultiModalMosaic',
            'HierarchicalRandomLoadText', 'HierarchicalLoadText',
            'MedicalCellStainAugmentation', 'MedicalCellMorphologyAugmentation',
            'MedicalCellDensityAugmentation', 'MedicalClassSpecificAugmentation',
-           'MedicalMultiScaleAugmentation', 'MedicalRobustnessAugmentation']
+           'MedicalMultiScaleAugmentation', 'MedicalRobustnessAugmentation',
+           'OrganExtractor']

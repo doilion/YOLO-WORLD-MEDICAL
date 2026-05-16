@@ -345,9 +345,42 @@ class YOLOWorldHead(YOLOv8Head):
     """YOLO-World Head
     """
 
-    def __init__(self, world_size=-1, *args, **kwargs) -> None:
+    def __init__(self,
+                 world_size=-1,
+                 *args,
+                 organ_mask_path: Optional[str] = None,
+                 **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.world_size = world_size
+        # Organ-conditional class mask (clinical tissue prior). When set,
+        # cross-organ class scores are zeroed in predict_by_feat per-image
+        # using `batch_img_metas[b]['organ_id']`. The buffer is non-persistent
+        # so resumed runs always re-load via config (no stale-path surprises).
+        # Ports the WeDetect / yoloe design.
+        if organ_mask_path is not None:
+            mask_pkg = torch.load(organ_mask_path, map_location='cpu',
+                                  weights_only=False)
+            self.register_buffer('organ_class_mask', mask_pkg['mask'],
+                                 persistent=False)            # [C, O]
+
+    def set_organ_class_mask(self, mask):
+        """Override or clear the organ_class_mask buffer.
+
+        Used by eval entry scripts to swap the mask after Runner build (e.g.
+        base mask for base eval vs novel mask for novel eval). Pass
+        ``mask=None`` to disable inference masking.
+
+        Note: call on the underlying module BEFORE DDP wrapping, otherwise
+        only rank 0 will be modified.
+        """
+        assert not isinstance(
+            self, torch.nn.parallel.DistributedDataParallel), (
+            'set_organ_class_mask called on DDP wrapper — would only affect '
+            'rank 0. Call on the underlying module (model.module.bbox_head).')
+        if 'organ_class_mask' in self._buffers:
+            del self._buffers['organ_class_mask']
+        if mask is not None:
+            self.register_buffer('organ_class_mask', mask, persistent=False)
 
     """YOLO World v8 head."""
 
@@ -648,6 +681,40 @@ class YOLOWorldHead(YOLOv8Head):
         ]
 
         flatten_cls_scores = torch.cat(flatten_cls_scores, dim=1).sigmoid()
+
+        # Organ-conditional class mask (inference-time clinical prior).
+        # If self.organ_class_mask is set (via __init__'s organ_mask_path or
+        # head.set_organ_class_mask), zero cross-organ class scores per-image
+        # BEFORE top-k / NMS. Hard-fail on shape mismatch or missing organ_id
+        # — silent skip would produce numbers that look like the prior is on
+        # but actually aren't, which is the worst possible eval artefact.
+        organ_mask = getattr(self, 'organ_class_mask', None)
+        if organ_mask is not None:
+            if organ_mask.shape[0] != flatten_cls_scores.shape[-1]:
+                raise RuntimeError(
+                    f'organ_class_mask has {organ_mask.shape[0]} classes but '
+                    f'cls_scores has {flatten_cls_scores.shape[-1]}. '
+                    f'Call head.set_organ_class_mask(None) to disable, or '
+                    f'supply a mask matching the test class list.')
+            organ_mask = organ_mask.to(
+                device=flatten_cls_scores.device,
+                dtype=flatten_cls_scores.dtype)
+            organ_ids = []
+            for b, meta in enumerate(batch_img_metas):
+                o = meta.get('organ_id', -1) if isinstance(meta, dict) else -1
+                if isinstance(o, torch.Tensor):
+                    o = int(o.item())
+                # Reject bool (int(True)==1 silently maps to organ 1) and None.
+                if o is None or isinstance(o, bool) or \
+                        not (0 <= int(o) < organ_mask.shape[1]):
+                    raise RuntimeError(
+                        f'sample {b} has invalid organ_id={o!r} in img_meta; '
+                        f'check OrganExtractor is in the test pipeline and '
+                        f'PackDetInputs.meta_keys includes "organ_id".')
+                organ_ids.append(int(o))
+            organ_ids_t = torch.as_tensor(organ_ids, device=organ_mask.device)
+            per_image_mask = organ_mask[:, organ_ids_t].T.contiguous()  # [B,C]
+            flatten_cls_scores = flatten_cls_scores * per_image_mask.unsqueeze(1)
         flatten_bbox_preds = torch.cat(flatten_bbox_preds, dim=1)
         flatten_decoded_bboxes = self.bbox_coder.decode(
             flatten_priors[None], flatten_bbox_preds, flatten_stride)

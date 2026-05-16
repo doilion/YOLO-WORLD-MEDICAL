@@ -1,0 +1,79 @@
+{
+  "_doc": "TCT_NGC_old v2 organ (tissue) taxonomy. 31 classes total = 20 base + 11 novel, 5 organs. Each class belongs to exactly one organ. Cervical classes have NO prefix in TCT_NGC_old annotations (legacy from CCD-only origin); all other organs use 'Organ name-Class' format.",
+  "organs": [
+    "respiratory tract",
+    "Serous effusion",
+    "Thyroid gland",
+    "Urine",
+    "Cervical"
+  ],
+  "organ_to_id": {
+    "respiratory tract": 0,
+    "Serous effusion": 1,
+    "Thyroid gland": 2,
+    "Urine": 3,
+    "Cervical": 4
+  },
+  "prefix_to_organ": {
+    "respiratory tract-": "respiratory tract",
+    "Serous effusion-": "Serous effusion",
+    "Thyroid gland-": "Thyroid gland",
+    "Urine-": "Urine"
+  },
+  "_cervical_classes_note": "Class names without an 'Organ-' prefix are routed to Cervical. Listed here for completeness.",
+  "cervical_classes": [
+    "normal",
+    "ascus",
+    "asch",
+    "lsil",
+    "hsil_scc_omn",
+    "agc_adenocarcinoma_em",
+    "vaginalis",
+    "dysbacteriosis_herpes_act",
+    "ec",
+    "monilia"
+  ],
+  "organ_to_classes": {
+    "respiratory tract": [
+      "respiratory tract-Negative samples",
+      "respiratory tract-Diseased cells",
+      "respiratory tract-adenocarcinoma",
+      "respiratory tract-Squamous cell cinoma",
+      "respiratory tract-Small cell carcinoma"
+    ],
+    "Serous effusion": [
+      "Serous effusion-Negative samples",
+      "Serous effusion-Diseased cells",
+      "Serous effusion-Breast cancer",
+      "Serous effusion-Ovarian cancer",
+      "Serous effusion-adenocarcinoma"
+    ],
+    "Thyroid gland": [
+      "Thyroid gland-Negative samples",
+      "Thyroid gland-Papillary cancer",
+      "Thyroid gland-Suspicious for Malignancy",
+      "Thyroid gland-Suspicious papillary cancer",
+      "Thyroid gland-AUC",
+      "Thyroid gland-NS",
+      "Thyroid gland-Malignant tumour"
+    ],
+    "Urine": [
+      "Urine-Negative",
+      "Urine-SHGUC",
+      "Urine-AUC",
+      "Urine-HGUC"
+    ],
+    "Cervical": [
+      "normal",
+      "ascus",
+      "asch",
+      "lsil",
+      "hsil_scc_omn",
+      "agc_adenocarcinoma_em",
+      "vaginalis",
+      "dysbacteriosis_herpes_act",
+      "ec",
+      "monilia"
+    ]
+  }
+}
