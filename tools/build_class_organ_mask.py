@@ -10,21 +10,21 @@ Given a COCO annotation file and the organ taxonomy, produce a mask file:
         'mask':          FloatTensor[C, O]  # mask[c, o] = 1 if class c belongs to organ o
     }
 
-Cervical convention: in TCT_NGC_old v2 annotations the cervical classes have no
-'Organ-' prefix (legacy from CCD-only origin). Any class name that does not
-match one of the taxonomy's `prefix_to_organ` keys falls through to "Cervical"
-(configurable via --fallback-organ; pass an empty string to disable fallback).
+All dev30 / novel9 class names use the 'Organ-Class' prefix convention
+(`TCT_CCD-` for cervical), so the default mode is strict prefix matching.
+For the legacy TCT_NGC_old v2 split where cervical names have no prefix,
+pass `--fallback-organ TCT_CCD` (or whatever your taxonomy calls cervical).
 
-Example:
+Example (active 30+9 split):
     python tools/build_class_organ_mask.py \\
-        --ann /home1/liwenjie/TCT_NGC_old/annotations/test_base_v2.json \\
+        --ann /home1/liwenjie/TCT_NGC/annotations/instances_test_base_clean_dev30.json \\
         --taxonomy data/text/tct_ngc_organ_taxonomy.json \\
-        --out data/text/tct_ngc_class_organ_mask_base_v2.pt
+        --out data/text/tct_ngc_class_organ_mask_dev30.pt
 
     python tools/build_class_organ_mask.py \\
-        --ann /home1/liwenjie/TCT_NGC_old/annotations/test_novel_v2.json \\
+        --ann /home1/liwenjie/TCT_NGC/annotations/instances_test_novel_merged_9.json \\
         --taxonomy data/text/tct_ngc_organ_taxonomy.json \\
-        --out data/text/tct_ngc_class_organ_mask_novel_v2.pt
+        --out data/text/tct_ngc_class_organ_mask_novel9.pt
 """
 import argparse
 import json
@@ -49,10 +49,11 @@ def main():
     p.add_argument('--taxonomy', required=True, type=Path,
                    help='organ taxonomy JSON (data/text/tct_ngc_organ_taxonomy.json)')
     p.add_argument('--out', required=True, type=Path)
-    p.add_argument('--fallback-organ', default='Cervical',
+    p.add_argument('--fallback-organ', default='',
                    help='organ name for classes that match no prefix '
-                        '(default: Cervical for TCT_NGC_old bare names; '
-                        'pass empty string to disable fallback)')
+                        '(default empty = strict prefix matching; '
+                        "pass 'TCT_CCD' for legacy TCT_NGC_old v2 where "
+                        'cervical names lack a prefix)')
     args = p.parse_args()
 
     ann = json.loads(args.ann.read_text())

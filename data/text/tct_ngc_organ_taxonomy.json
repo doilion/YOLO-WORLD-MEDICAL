@@ -1,44 +1,44 @@
 {
-  "_doc": "TCT_NGC_old v2 organ (tissue) taxonomy. 31 classes total = 20 base + 11 novel, 5 organs. Each class belongs to exactly one organ. Cervical classes have NO prefix in TCT_NGC_old annotations (legacy from CCD-only origin); all other organs use 'Organ name-Class' format.",
+  "_doc": "TCT_NGC organ (tissue) taxonomy aligned to the active 30+9 dev30 split at /home1/liwenjie/TCT_NGC. 5 organs covering 30 base classes (instances_test_base_clean_dev30.json) + 9 novel classes (instances_test_novel_merged_9.json). Each class belongs to exactly one organ. Class names use 'Organ-Class' format for all 5 organs (TCT_CCD- prefix for cervical), matching WeDetect's tct_ngc_taxonomy.json verbatim. The clinical reporting system per organ: PSC for respiratory tract, TIS for serous effusion, Bethesda for thyroid + cervical, Paris for urine.",
   "organs": [
     "respiratory tract",
     "Serous effusion",
     "Thyroid gland",
     "Urine",
-    "Cervical"
+    "TCT_CCD"
   ],
   "organ_to_id": {
     "respiratory tract": 0,
     "Serous effusion": 1,
     "Thyroid gland": 2,
     "Urine": 3,
-    "Cervical": 4
+    "TCT_CCD": 4
   },
   "prefix_to_organ": {
     "respiratory tract-": "respiratory tract",
     "Serous effusion-": "Serous effusion",
     "Thyroid gland-": "Thyroid gland",
-    "Urine-": "Urine"
+    "Urine-": "Urine",
+    "TCT_CCD-": "TCT_CCD"
   },
-  "_cervical_classes_note": "Class names without an 'Organ-' prefix are routed to Cervical. Listed here for completeness.",
-  "cervical_classes": [
-    "normal",
-    "ascus",
-    "asch",
-    "lsil",
-    "hsil_scc_omn",
-    "agc_adenocarcinoma_em",
-    "vaginalis",
-    "dysbacteriosis_herpes_act",
-    "ec",
-    "monilia"
-  ],
+  "organ_to_system": {
+    "respiratory tract": "PSC",
+    "Serous effusion": "TIS",
+    "Thyroid gland": "Bethesda",
+    "Urine": "Paris",
+    "TCT_CCD": "Bethesda"
+  },
   "organ_to_classes": {
     "respiratory tract": [
-      "respiratory tract-Negative samples",
+      "respiratory tract-Neutrophil",
+      "respiratory tract-Alveolar macrophages",
+      "respiratory tract-Ciliated columnar epithelial cells",
+      "respiratory tract-Lymphocyte",
+      "respiratory tract-Impurity",
+      "respiratory tract-Squamous epithelial cells",
       "respiratory tract-Diseased cells",
+      "respiratory tract-Squamous cell carcinoma",
       "respiratory tract-adenocarcinoma",
-      "respiratory tract-Squamous cell cinoma",
       "respiratory tract-Small cell carcinoma"
     ],
     "Serous effusion": [
@@ -49,31 +49,387 @@
       "Serous effusion-adenocarcinoma"
     ],
     "Thyroid gland": [
-      "Thyroid gland-Negative samples",
-      "Thyroid gland-Papillary cancer",
-      "Thyroid gland-Suspicious for Malignancy",
-      "Thyroid gland-Suspicious papillary cancer",
-      "Thyroid gland-AUC",
+      "Thyroid gland-PTC",
+      "Thyroid gland-SPTC",
       "Thyroid gland-NS",
+      "Thyroid gland-Macrophages",
+      "Thyroid gland-AUC",
+      "Thyroid gland-Negative samples",
+      "Thyroid gland-FC",
+      "Thyroid gland-MTC",
+      "Thyroid gland-Suspicious for Malignancy",
       "Thyroid gland-Malignant tumour"
     ],
     "Urine": [
-      "Urine-Negative",
+      "Urine-NHGUC",
       "Urine-SHGUC",
       "Urine-AUC",
       "Urine-HGUC"
     ],
-    "Cervical": [
-      "normal",
-      "ascus",
-      "asch",
-      "lsil",
-      "hsil_scc_omn",
-      "agc_adenocarcinoma_em",
-      "vaginalis",
-      "dysbacteriosis_herpes_act",
-      "ec",
-      "monilia"
+    "TCT_CCD": [
+      "TCT_CCD-normal",
+      "TCT_CCD-ascus",
+      "TCT_CCD-asch",
+      "TCT_CCD-lsil",
+      "TCT_CCD-hsil_scc_omn",
+      "TCT_CCD-agc_adenocarcinoma_em",
+      "TCT_CCD-vaginalis",
+      "TCT_CCD-monilia",
+      "TCT_CCD-dysbacteriosis_herpes_act",
+      "TCT_CCD-ec"
     ]
+  },
+  "class_descriptions": {
+    "respiratory tract-Neutrophil": {
+      "system": "PSC",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Negative",
+      "diag_full": "PSC II Negative",
+      "diag_entity": "acute neutrophilic inflammation",
+      "diag_raw": "PSC Category II: Negative — acute neutrophilic inflammation"
+    },
+    "respiratory tract-Alveolar macrophages": {
+      "system": "PSC",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Negative",
+      "diag_full": "PSC II Negative",
+      "diag_entity": "alveolar macrophages",
+      "diag_raw": "PSC Category II: Negative — alveolar macrophages"
+    },
+    "respiratory tract-Ciliated columnar epithelial cells": {
+      "system": "PSC",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Negative",
+      "diag_full": "PSC II Negative",
+      "diag_entity": "benign ciliated bronchial epithelium",
+      "diag_raw": "PSC Category II: Negative — benign ciliated columnar bronchial epithelium"
+    },
+    "respiratory tract-Lymphocyte": {
+      "system": "PSC",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Negative",
+      "diag_full": "PSC II Negative",
+      "diag_entity": "benign lymphoid cells",
+      "diag_raw": "PSC Category II: Negative — benign lymphoid cells"
+    },
+    "respiratory tract-Impurity": {
+      "system": "PSC",
+      "category_roman": "I",
+      "category_idx": 1,
+      "subcategory": "Nondiagnostic",
+      "diag_full": "PSC I Nondiagnostic",
+      "diag_entity": "contaminant or artifact",
+      "diag_raw": "PSC Category I: Nondiagnostic — contaminant or artifact"
+    },
+    "respiratory tract-Squamous epithelial cells": {
+      "system": "PSC",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Negative",
+      "diag_full": "PSC II Negative",
+      "diag_entity": "benign squamous epithelium",
+      "diag_raw": "PSC Category II: Negative — benign squamous epithelium"
+    },
+    "respiratory tract-Diseased cells": {
+      "system": "PSC",
+      "category_roman": "III",
+      "category_idx": 3,
+      "subcategory": "Atypical",
+      "diag_full": "PSC III Atypical",
+      "diag_entity": "reactive/indeterminate epithelial atypia",
+      "diag_raw": "PSC Category III: Atypical — reactive/indeterminate epithelial atypia"
+    },
+    "respiratory tract-Squamous cell carcinoma": {
+      "system": "PSC",
+      "category_roman": "VI",
+      "category_idx": 6,
+      "subcategory": "Malignant",
+      "diag_full": "PSC VI Malignant",
+      "diag_entity": "squamous cell carcinoma",
+      "diag_raw": "PSC Category VI: Malignant — squamous cell carcinoma"
+    },
+    "respiratory tract-adenocarcinoma": {
+      "system": "PSC",
+      "category_roman": "VI",
+      "category_idx": 6,
+      "subcategory": "Malignant",
+      "diag_full": "PSC VI Malignant",
+      "diag_entity": "pulmonary adenocarcinoma",
+      "diag_raw": "PSC Category VI: Malignant — pulmonary adenocarcinoma"
+    },
+    "respiratory tract-Small cell carcinoma": {
+      "system": "PSC",
+      "category_roman": "VI",
+      "category_idx": 6,
+      "subcategory": "Malignant",
+      "diag_full": "PSC VI Malignant",
+      "diag_entity": "small cell carcinoma",
+      "diag_raw": "PSC Category VI: Malignant — small cell carcinoma"
+    },
+    "Serous effusion-Negative samples": {
+      "system": "TIS",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "NFM",
+      "diag_full": "TIS II NFM",
+      "diag_entity": "negative for malignancy",
+      "diag_raw": "TIS Category II: NFM — negative for malignancy"
+    },
+    "Serous effusion-Diseased cells": {
+      "system": "TIS",
+      "category_roman": "III",
+      "category_idx": 3,
+      "subcategory": "AUS",
+      "diag_full": "TIS III AUS",
+      "diag_entity": "atypia of undetermined significance",
+      "diag_raw": "TIS Category III: AUS — atypia of undetermined significance"
+    },
+    "Serous effusion-Breast cancer": {
+      "system": "TIS",
+      "category_roman": "V",
+      "category_idx": 5,
+      "subcategory": "MAL",
+      "diag_full": "TIS V MAL",
+      "diag_entity": "metastatic breast ductal carcinoma",
+      "diag_raw": "TIS Category V: MAL-S — metastatic breast ductal carcinoma"
+    },
+    "Serous effusion-Ovarian cancer": {
+      "system": "TIS",
+      "category_roman": "V",
+      "category_idx": 5,
+      "subcategory": "MAL",
+      "diag_full": "TIS V MAL",
+      "diag_entity": "metastatic high-grade serous carcinoma",
+      "diag_raw": "TIS Category V: MAL-S — metastatic high-grade serous carcinoma"
+    },
+    "Serous effusion-adenocarcinoma": {
+      "system": "TIS",
+      "category_roman": "V",
+      "category_idx": 5,
+      "subcategory": "MAL",
+      "diag_full": "TIS V MAL",
+      "diag_entity": "metastatic adenocarcinoma NOS",
+      "diag_raw": "TIS Category V: MAL-S — metastatic adenocarcinoma NOS"
+    },
+    "Thyroid gland-PTC": {
+      "system": "Bethesda",
+      "category_roman": "VI",
+      "category_idx": 6,
+      "subcategory": "Malignant",
+      "diag_full": "Bethesda VI Malignant",
+      "diag_entity": "papillary thyroid carcinoma",
+      "diag_raw": "Bethesda Category VI: Malignant — papillary thyroid carcinoma"
+    },
+    "Thyroid gland-SPTC": {
+      "system": "Bethesda",
+      "category_roman": "V",
+      "category_idx": 5,
+      "subcategory": "Suspicious for malignancy",
+      "diag_full": "Bethesda V Suspicious for malignancy",
+      "diag_entity": "suspicious for papillary thyroid carcinoma",
+      "diag_raw": "Bethesda Category V: Suspicious for malignancy — suspicious for papillary thyroid carcinoma"
+    },
+    "Thyroid gland-NS": {
+      "system": "Bethesda",
+      "category_roman": "I",
+      "category_idx": 1,
+      "subcategory": "Nondiagnostic",
+      "diag_full": "Bethesda I Nondiagnostic",
+      "diag_entity": "scant follicular cells",
+      "diag_raw": "Bethesda Category I: Nondiagnostic — scant follicular cells, unsatisfactory for evaluation"
+    },
+    "Thyroid gland-Macrophages": {
+      "system": "Bethesda",
+      "category_roman": "I",
+      "category_idx": 1,
+      "subcategory": "Nondiagnostic",
+      "diag_full": "Bethesda I Nondiagnostic",
+      "diag_entity": "cyst-fluid macrophages only",
+      "diag_raw": "Bethesda Category I: Nondiagnostic — cyst fluid only with macrophages"
+    },
+    "Thyroid gland-AUC": {
+      "system": "Bethesda",
+      "category_roman": "III",
+      "category_idx": 3,
+      "subcategory": "AUS",
+      "diag_full": "Bethesda III AUS",
+      "diag_entity": "atypia of undetermined significance",
+      "diag_raw": "Bethesda Category III: AUS — atypia of undetermined significance"
+    },
+    "Thyroid gland-Negative samples": {
+      "system": "Bethesda",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Benign",
+      "diag_full": "Bethesda II Benign",
+      "diag_entity": "benign follicular nodular disease",
+      "diag_raw": "Bethesda Category II: Benign — follicular nodular disease"
+    },
+    "Thyroid gland-FC": {
+      "system": "Bethesda",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "Benign",
+      "diag_full": "Bethesda II Benign",
+      "diag_entity": "benign follicular epithelial cells",
+      "diag_raw": "Bethesda Category II: Benign — follicular epithelial cells"
+    },
+    "Thyroid gland-MTC": {
+      "system": "Bethesda",
+      "category_roman": "VI",
+      "category_idx": 6,
+      "subcategory": "Malignant",
+      "diag_full": "Bethesda VI Malignant",
+      "diag_entity": "medullary thyroid carcinoma",
+      "diag_raw": "Bethesda Category VI: Malignant — medullary thyroid carcinoma"
+    },
+    "Thyroid gland-Suspicious for Malignancy": {
+      "system": "Bethesda",
+      "category_roman": "V",
+      "category_idx": 5,
+      "subcategory": "Suspicious for malignancy",
+      "diag_full": "Bethesda V Suspicious for malignancy",
+      "diag_entity": "indeterminate malignant features",
+      "diag_raw": "Bethesda Category V: Suspicious for malignancy — indeterminate malignant features"
+    },
+    "Thyroid gland-Malignant tumour": {
+      "system": "Bethesda",
+      "category_roman": "VI",
+      "category_idx": 6,
+      "subcategory": "Malignant",
+      "diag_full": "Bethesda VI Malignant",
+      "diag_entity": "thyroid malignant tumor",
+      "diag_raw": "Bethesda Category VI: Malignant — thyroid malignant tumor"
+    },
+    "Urine-NHGUC": {
+      "system": "Paris",
+      "category_roman": "II",
+      "category_idx": 2,
+      "subcategory": "NHGUC",
+      "diag_full": "Paris II NHGUC",
+      "diag_entity": "negative for high-grade urothelial carcinoma",
+      "diag_raw": "Paris Category II: NHGUC — negative for high-grade urothelial carcinoma"
+    },
+    "Urine-SHGUC": {
+      "system": "Paris",
+      "category_roman": "IV",
+      "category_idx": 4,
+      "subcategory": "SHGUC",
+      "diag_full": "Paris IV SHGUC",
+      "diag_entity": "suspicious for high-grade urothelial carcinoma",
+      "diag_raw": "Paris Category IV: SHGUC — suspicious for high-grade urothelial carcinoma"
+    },
+    "Urine-AUC": {
+      "system": "Paris",
+      "category_roman": "III",
+      "category_idx": 3,
+      "subcategory": "AUC",
+      "diag_full": "Paris III AUC",
+      "diag_entity": "atypical urothelial cells",
+      "diag_raw": "Paris Category III: AUC — atypical urothelial cells"
+    },
+    "Urine-HGUC": {
+      "system": "Paris",
+      "category_roman": "V",
+      "category_idx": 5,
+      "subcategory": "HGUC",
+      "diag_full": "Paris V HGUC",
+      "diag_entity": "high-grade urothelial carcinoma",
+      "diag_raw": "Paris Category V: HGUC — high-grade urothelial carcinoma"
+    },
+    "TCT_CCD-normal": {
+      "system": "Bethesda",
+      "category_roman": "NILM",
+      "category_idx": 0,
+      "subcategory": "NILM",
+      "diag_full": "Bethesda NILM",
+      "diag_entity": "negative for intraepithelial lesion or malignancy",
+      "diag_raw": "Bethesda NILM: negative for intraepithelial lesion or malignancy"
+    },
+    "TCT_CCD-ascus": {
+      "system": "Bethesda",
+      "category_roman": "ASC-US",
+      "category_idx": 1,
+      "subcategory": "ASC-US",
+      "diag_full": "Bethesda ASC-US",
+      "diag_entity": "atypical squamous cells of undetermined significance",
+      "diag_raw": "Bethesda ASC-US: atypical squamous cells of undetermined significance"
+    },
+    "TCT_CCD-asch": {
+      "system": "Bethesda",
+      "category_roman": "ASC-H",
+      "category_idx": 2,
+      "subcategory": "ASC-H",
+      "diag_full": "Bethesda ASC-H",
+      "diag_entity": "atypical squamous cells, cannot exclude HSIL",
+      "diag_raw": "Bethesda ASC-H: atypical squamous cells, cannot exclude HSIL"
+    },
+    "TCT_CCD-lsil": {
+      "system": "Bethesda",
+      "category_roman": "LSIL",
+      "category_idx": 3,
+      "subcategory": "LSIL",
+      "diag_full": "Bethesda LSIL",
+      "diag_entity": "low-grade squamous intraepithelial lesion",
+      "diag_raw": "Bethesda LSIL: low-grade squamous intraepithelial lesion"
+    },
+    "TCT_CCD-hsil_scc_omn": {
+      "system": "Bethesda",
+      "category_roman": "HSIL/SCC",
+      "category_idx": 4,
+      "subcategory": "HSIL/SCC",
+      "diag_full": "Bethesda HSIL/SCC",
+      "diag_entity": "high-grade SIL, squamous cell carcinoma, or other malignant neoplasm",
+      "diag_raw": "Bethesda HSIL/SCC: high-grade squamous intraepithelial lesion, squamous cell carcinoma, or other malignant neoplasm"
+    },
+    "TCT_CCD-agc_adenocarcinoma_em": {
+      "system": "Bethesda",
+      "category_roman": "AGC",
+      "category_idx": 5,
+      "subcategory": "AGC",
+      "diag_full": "Bethesda AGC",
+      "diag_entity": "atypical glandular cells, adenocarcinoma, or endometrial cells",
+      "diag_raw": "Bethesda AGC/AIS: atypical glandular cells, endocervical adenocarcinoma in situ, adenocarcinoma, or endometrial cells"
+    },
+    "TCT_CCD-vaginalis": {
+      "system": "Bethesda",
+      "category_roman": "NILM",
+      "category_idx": 0,
+      "subcategory": "Organism",
+      "diag_full": "Bethesda NILM Organism",
+      "diag_entity": "Trichomonas vaginalis",
+      "diag_raw": "Bethesda NILM: Trichomonas vaginalis organism present"
+    },
+    "TCT_CCD-monilia": {
+      "system": "Bethesda",
+      "category_roman": "NILM",
+      "category_idx": 0,
+      "subcategory": "Organism",
+      "diag_full": "Bethesda NILM Organism",
+      "diag_entity": "fungal organisms morphologically consistent with Candida",
+      "diag_raw": "Bethesda NILM: fungal organisms morphologically consistent with Candida"
+    },
+    "TCT_CCD-dysbacteriosis_herpes_act": {
+      "system": "Bethesda",
+      "category_roman": "NILM",
+      "category_idx": 0,
+      "subcategory": "Organism",
+      "diag_full": "Bethesda NILM Organism",
+      "diag_entity": "bacterial vaginosis, herpes simplex virus, or Actinomyces",
+      "diag_raw": "Bethesda NILM: shift in flora suggestive of bacterial vaginosis, cellular changes consistent with HSV, or bacteria morphologically consistent with Actinomyces"
+    },
+    "TCT_CCD-ec": {
+      "system": "Bethesda",
+      "category_roman": "NILM",
+      "category_idx": 0,
+      "subcategory": "Other",
+      "diag_full": "Bethesda NILM Other",
+      "diag_entity": "benign endocervical and transformation-zone component",
+      "diag_raw": "Bethesda NILM: benign endocervical and transformation-zone component present"
+    }
   }
 }
